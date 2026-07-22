@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VMware → VCF 9.1 Resource Sizing Calculator</title>
+<style>
+:root {
+  --blue:#0070ad; --blue-dark:#004f7c; --blue-light:#e8f4fd;
+  --green:#137333; --green-light:#e6f4ea;
+  --red:#c5221f; --red-light:#fce8e6;
+  --amber:#856404; --amber-light:#fff8e1;
+  --purple:#4a148c; --purple-light:#f3e5f5;
+  --gray:#5f6368; --border:#dadce0; --bg:#f0f2f5; --dark:#202124;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--dark);font-size:14px;line-height:1.5}
+
+/* ── Header ── */
+.hdr{background:linear-gradient(135deg,var(--blue) 0%,var(--blue-dark) 100%);color:#fff;padding:1.5rem 2rem;text-align:center}
+.hdr h1{font-size:1.6rem;font-weight:700;margin-bottom:.35rem}
+.hdr p{opacity:.9;font-size:.9rem}
+.badge{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);padding:.2rem .75rem;border-radius:20px;font-size:.75rem;margin-top:.5rem}
+
+/* ── Layout ── */
+.wrap{max-width:1440px;margin:0 auto;padding:1.25rem}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.1);margin-bottom:1.25rem;overflow:hidden}
+.card-hdr{padding:.85rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.6rem}
+.card-hdr h2{font-size:1rem;font-weight:600}
+.step{width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;flex-shrink:0}
+.card-body{padding:1.25rem}
+
+/* ── Grid ── */
+.grid-3{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:.9rem}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:.9rem}
+
+/* ── Component cards ── */
+.cmp{border:1px solid var(--border);border-radius:8px;padding:.9rem;transition:border-color .2s}
+.cmp.on{border-color:var(--blue);background:#fafcff}
+.cmp-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem}
+.cmp-name{font-weight:600;font-size:.875rem}
+.cmp-ver{font-size:.7rem;color:var(--gray);background:#f0f0f0;padding:.1rem .4rem;border-radius:4px;margin-top:.2rem}
+
+/* ── Toggle ── */
+.tog{position:relative;display:inline-block;width:34px;height:19px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0}
+.tslide{position:absolute;cursor:pointer;inset:0;background:#ccc;border-radius:19px;transition:.25s}
+.tslide:before{content:'';position:absolute;height:13px;width:13px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.25s}
+.tog input:checked+.tslide{background:var(--blue)}
+.tog input:checked+.tslide:before{transform:translateX(15px)}
+
+/* ── Form ── */
+.fg{margin-bottom:.6rem}
+.fg label{display:block;font-size:.75rem;color:var(--gray);margin-bottom:.2rem;font-weight:500}
+.fc{width:100%;padding:.4rem .65rem;border:1px solid var(--border);border-radius:6px;font-size:.82rem;color:var(--dark);background:#fff;transition:border-color .2s}
+.fc:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,112,173,.1)}
+.num-row{display:flex;align-items:center;gap:.4rem}
+.num-row button{width:26px;height:26px;border:1px solid var(--border);background:#fff;border-radius:4px;cursor:pointer;font-size:.9rem;display:flex;align-items:center;justify-content:center}
+.num-row button:hover{background:#f0f0f0}
+.num-row input{width:55px;text-align:center;padding:.3rem;border:1px solid var(--border);border-radius:4px;font-size:.82rem}
+.disabled-block{opacity:.38;pointer-events:none}
+
+/* ── Deployment size tabs ── */
+.dtabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.dtab{padding:.35rem .9rem;border:2px solid var(--border);border-radius:20px;cursor:pointer;font-size:.78rem;font-weight:500;color:var(--gray);background:#fff;transition:all .2s}
+.dtab:hover{border-color:var(--blue);color:var(--blue)}
+.dtab.on{border-color:var(--blue);background:var(--blue);color:#fff}
+
+/* ── Info / warning boxes ── */
+.info{background:var(--blue-light);border-left:4px solid var(--blue);padding:.65rem .9rem;border-radius:0 6px 6px 0;font-size:.82rem;margin-bottom:.9rem}
+.warn{background:var(--amber-light);border-left:4px solid #f0ad00;padding:.65rem .9rem;border-radius:0 6px 6px 0;font-size:.82rem;margin-bottom:.9rem}
+
+/* ── Metric cards ── */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem;margin-bottom:1.25rem}
+.met{padding:1.1rem;border-radius:8px;text-align:center}
+.met.v{background:var(--blue-light);border:1px solid #aecbfa}
+.met.m{background:var(--green-light);border:1px solid #a8d5b5}
+.met.s{background:var(--red-light);border:1px solid #f5c6c3}
+.met.p{background:var(--purple-light);border:1px solid #ce93d8}
+.met-val{font-size:1.75rem;font-weight:700;line-height:1.2}
+.met.v .met-val{color:#1967d2}
+.met.m .met-val{color:var(--green)}
+.met.s .met-val{color:var(--red)}
+.met.p .met-val{color:var(--purple)}
+.met-lbl{font-size:.75rem;color:var(--gray);margin-top:.2rem}
+
+/* ── Results table ── */
+.rtbl{width:100%;border-collapse:collapse;font-size:.82rem}
+.rtbl th{background:#f8f9fa;padding:.6rem .9rem;text-align:left;font-weight:600;color:var(--gray);border-bottom:2px solid var(--border);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.rtbl td{padding:.6rem .9rem;border-bottom:1px solid var(--border);vertical-align:middle}
+.rtbl tr:hover td{background:#fafafa}
+.rtbl tr.sec td{background:#e8f4fd;font-weight:700;color:var(--blue);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;padding:.45rem .9rem}
+.rtbl tr.tot td{background:var(--blue);color:#fff;font-weight:700;font-size:.9rem}
+.rtbl tr.cust td{background:#fffde7}
+
+/* ── Chips ── */
+.chip{display:inline-block;font-size:.68rem;padding:.1rem .38rem;border-radius:4px;font-weight:500;margin:0 .1rem}
+.c-cpu{background:#e8f0fe;color:#1967d2}
+.c-mem{background:var(--green-light);color:var(--green)}
+.c-stor{background:var(--red-light);color:var(--red)}
+.c-new{background:var(--purple-light);color:var(--purple)}
+.c-ha{background:var(--green-light);color:var(--green)}
+.c-rep{background:#fff8e1;color:#7c5700}
+.c-mul{background:#f0f0f0;color:var(--gray)}
+
+/* ── Section divider ── */
+.sec-ttl{font-size:.8rem;font-weight:700;color:var(--blue);margin:1rem 0 .5rem;padding-bottom:.25rem;border-bottom:1px solid #d0e8f5}
+
+/* ── Actions ── */
+.actions{display:flex;gap:.75rem;justify-content:flex-end;padding:.9rem 1.25rem;border-top:1px solid var(--border);background:#f8f9fa}
+.btn{padding:.5rem 1.25rem;border-radius:6px;font-size:.82rem;font-weight:600;cursor:pointer;border:none;transition:all .2s}
+.btn-pri{background:var(--blue);color:#fff}.btn-pri:hover{background:var(--blue-dark)}
+.btn-sec{background:#fff;color:var(--dark);border:1px solid var(--border)}.btn-sec:hover{background:#f0f0f0}
+.btn-grn{background:#34a853;color:#fff}.btn-grn:hover{background:#2d9248}
+
+/* ── Reference table ── */
+.ref-wrap{overflow-x:auto}
+.ref-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+.ref-tbl th{background:#f0f0f0;padding:.5rem .75rem;text-align:left;font-weight:600;border-bottom:2px solid var(--border);white-space:nowrap}
+.ref-tbl td{padding:.45rem .75rem;border-bottom:1px solid var(--border)}
+.ref-tbl tr:hover td{background:#fafafa}
+.ref-tbl .grp{background:#e8f4fd;font-weight:700;color:var(--blue);font-size:.72rem;text-transform:uppercase}
+
+/* ── Mapping arrow ── */
+.arrow{color:var(--blue);font-weight:700;padding:0 .3rem}
+
+/* ── Tax / delta cards ── */
+.tax-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.9rem;margin:.9rem 0}
+.tax-card{padding:.9rem 1rem;border-radius:8px;border:1px solid}
+.tax-card .row2{display:flex;justify-content:space-between;align-items:flex-end;margin-top:.3rem}
+.tax-card .leg{font-size:.75rem;color:var(--gray)}
+.tax-card .vcf{font-size:.75rem;color:var(--gray)}
+.tax-card .delta-val{font-size:1.3rem;font-weight:700}
+.tax-pos{background:#fff8e1;border-color:#ffe082}
+.tax-neg{background:#e6f4ea;border-color:#a8d5b5}
+.tax-neu{background:#f0f0f0;border-color:#ccc}
+.tax-pos .delta-val{color:#7c5700}
+.tax-neg .delta-val{color:var(--green)}
+.tax-ttl{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--gray);margin-bottom:.15rem}
+.comp-tbl{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:.75rem}
+.comp-tbl th{background:#f8f9fa;padding:.5rem .8rem;text-align:left;font-weight:600;color:var(--gray);border-bottom:2px solid var(--border);font-size:.7rem;text-transform:uppercase;white-space:nowrap}
+.comp-tbl td{padding:.45rem .8rem;border-bottom:1px solid var(--border);vertical-align:middle}
+.comp-tbl tr.over td{background:#fff8e1}
+.comp-tbl tr.save td{background:#e6f4ea}
+.comp-tbl tr.tot-row td{background:#1a1a2e;color:#fff;font-weight:700}
+.comp-tbl .up{color:#7c5700;font-weight:700}
+.comp-tbl .dn{color:var(--green);font-weight:700}
+.comp-tbl .neu{color:var(--gray)}
+
+/* ── Custom mode fields ── */
+.custom-row{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.4rem}
+.cust-badge{display:inline-block;font-size:.68rem;background:#fffde7;color:#7c5700;padding:.1rem .45rem;border-radius:4px;border:1px solid #ffe082;margin-bottom:.4rem;font-weight:600}
+
+/* ── Domain buckets ── */
+.domain-blk{border-radius:10px;margin-bottom:1.1rem;border:1px solid var(--border);overflow:hidden}
+.domain-hdr{display:flex;align-items:center;gap:.5rem;padding:.7rem 1.1rem;font-weight:700;font-size:.88rem;letter-spacing:.02em}
+.domain-body{padding:1.1rem;background:#fbfcfe}
+.domain-mgmt .domain-hdr{background:var(--blue-light);color:var(--blue-dark);border-bottom:2px solid var(--blue)}
+.domain-wkld .domain-hdr{background:var(--purple-light);color:var(--purple);border-bottom:2px solid var(--purple)}
+.domain-tag{display:inline-block;font-size:.65rem;font-weight:700;padding:.12rem .5rem;border-radius:4px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.domain-tag.mgmt{background:var(--blue-light);color:var(--blue-dark)}
+.domain-tag.wkld{background:var(--purple-light);color:var(--purple)}
+.dom-sum{border-radius:8px;padding:.8rem 1rem}
+.dom-sum.mgmt{border:1px solid #aecbfa;background:var(--blue-light)}
+.dom-sum.wkld{border:1px solid #ce93d8;background:var(--purple-light)}
+.dom-sum-ttl{font-weight:700;font-size:.8rem;margin-bottom:.5rem}
+.dom-sum.mgmt .dom-sum-ttl{color:var(--blue-dark)}
+.dom-sum.wkld .dom-sum-ttl{color:var(--purple)}
+.dom-sum-row{display:flex;gap:1.25rem;flex-wrap:wrap}
+.dom-sum-row div{text-align:left}
+.dom-sum-row strong{font-size:1rem;display:block}
+.dom-sum-row span{font-size:.7rem;color:var(--gray)}
+
+@media(max-width:700px){.tax-grid{grid-template-columns:1fr}}
+@media(max-width:700px){
+  .metrics{grid-template-columns:1fr}
+  .grid-3,.grid-2{grid-template-columns:1fr}
+  .dtabs{gap:.35rem}
+  .custom-row{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff}
+  .card{box-shadow:none;border:1px solid var(--border)}
+  .actions,.dtabs{display:none}
+  .hdr{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <h1>VMware Legacy &rarr; VCF 9.1 Resource Sizing Calculator</h1>
+  <p>Estimate management-plane resources required to migrate vSphere, NSX, vSAN, TKGm, Aria Automation &amp; Aria Operations to VMware Cloud Foundation 9.1</p>
+  <div class="badge">VCF 9.1 &middot; Supervisor Control Plane &middot; VKS Worker Nodes &middot; HA Deployments</div>
+</div>
+
+<div class="wrap">
+
+<!-- ══ STEP 1 — ENVIRONMENT &amp; TARGET, BY DOMAIN ══ -->
+<div class="card">
+  <div class="card-hdr"><div class="step">1</div><h2>Environment &amp; VCF 9.1 Target — Organized by Domain</h2></div>
+  <div class="card-body">
+    <div class="info">Select the current deployment size for each legacy component you have, or switch to <strong>Custom</strong> mode to enter vCPU, Memory and Storage values manually. Disabled components are excluded from the migration assessment. Use the <strong>Management Domain</strong> / <strong>Workload Domain</strong> tabs below to view each domain's legacy environment and VCF 9.1 target configuration together.</div>
+
+    <!-- Mode selector (legacy) -->
+    <div class="dtabs" id="leg-mode-tabs">
+      <div class="dtab on" onclick="setLegMode('standard',this)">&#9776; Standard</div>
+      <div class="dtab" onclick="setLegMode('custom',this)">&#9998; Custom</div>
+    </div>
+
+    <!-- VCF target preset -->
+    <div class="dtabs" id="vcf-preset-tabs">
+      <div class="dtab" onclick="preset('small',this)">Small</div>
+      <div class="dtab on" onclick="preset('standard',this)">Standard</div>
+      <div class="dtab" onclick="preset('production',this)">Production HA</div>
+    </div>
+
+    <!-- Domain view switcher -->
+    <div class="dtabs" id="domain-view-tabs">
+      <div class="dtab on" onclick="setDomainView('mgmt',this)">🛡️ Management Domain</div>
+      <div class="dtab" onclick="setDomainView('wkld',this)">⚙️ Workload Domain</div>
+    </div>
+
+    <!-- ═══════════ MANAGEMENT DOMAIN VIEW ═══════════ -->
+    <div class="domain-view" id="view-mgmt">
+
+    <!-- ═══ MANAGEMENT DOMAIN — LEGACY ═══ -->
+    <div class="domain-blk domain-mgmt">
+    <div class="domain-hdr">🛡️ Management Domain — Current Environment (Legacy)</div>
+    <div class="domain-body">
+
+    <div class="sec-ttl">Management &amp; Operations</div>
+    <div class="grid-3">
+
+      <!-- Aria Operations -->
+      <div class="cmp" id="c-ariaops">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">Aria Operations (vROps)</div><div class="cmp-ver">Aria Operations 8.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-ariaops" onchange="tog('ariaops')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-ariaops" class="disabled-block">
+          <div class="standard-only">
+            <div class="fg"><label>Deployment Size (per node)</label>
+              <select class="fc" id="leg-ariaops-size" onchange="calc()">
+                <option value="xs">X-Small — 4 vCPU · 16 GB · 274 GB</option>
+                <option value="sm">Small — 4 vCPU · 16 GB · 274 GB</option>
+                <option value="md" selected>Medium — 8 vCPU · 32 GB · 500 GB</option>
+                <option value="lg">Large — 16 vCPU · 48 GB · 1,000 GB</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per node</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU</label><input type="number" class="fc" id="cleg-ariaops-cpu" value="8" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-ariaops-mem" value="32" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-ariaops-stor" value="500" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Deployment Mode</label>
+            <select class="fc" id="leg-ariaops-ha" onchange="calc()">
+              <option value="1">Single Node</option>
+              <option value="3" selected>3-Node Cluster (HA)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aria Automation -->
+      <div class="cmp" id="c-ariaaut">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">Aria Automation (vRA)</div><div class="cmp-ver">Aria Automation 8.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-ariaaut" onchange="tog('ariaaut')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-ariaaut" class="disabled-block">
+          <div class="standard-only">
+            <div class="fg"><label>Deployment Size</label>
+              <select class="fc" id="leg-ariaaut-size" onchange="calc()">
+                <option value="sm" selected>Small — 1-Node (24 vCPU · 96 GB · 455 GB)</option>
+                <option value="md">Medium — 3-Node HA (72 vCPU · 288 GB · 1,002 GB)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — total deployment</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU (total)</label><input type="number" class="fc" id="cleg-ariaaut-cpu" value="24" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory GB (total)</label><input type="number" class="fc" id="cleg-ariaaut-mem" value="96" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage GB (total)</label><input type="number" class="fc" id="cleg-ariaaut-stor" value="455" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aria Ops for Logs -->
+      <div class="cmp" id="c-arialog">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">Aria Operations for Logs</div><div class="cmp-ver">vRealize Log Insight 8.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-arialog" onchange="tog('arialog')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-arialog" class="disabled-block">
+          <div class="fg"><label>Deployment Mode</label>
+            <select class="fc" id="leg-arialog-ha" onchange="calc()">
+              <option value="1">Single Node</option>
+              <option value="cluster" selected>Cluster (Master + Workers)</option>
+            </select>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — total deployment</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU (total)</label><input type="number" class="fc" id="cleg-arialog-cpu" value="8" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory GB (total)</label><input type="number" class="fc" id="cleg-arialog-mem" value="16" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage GB (total)</label><input type="number" class="fc" id="cleg-arialog-stor" value="200" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grid Ops -->
+
+    <div class="sec-ttl" style="margin-top:1rem">VNF/CNF Orchestration</div>
+    <div class="grid-3">
+
+      <!-- VMware Cloud Director (appliance — VNF orchestration control plane) -->
+      <div class="cmp" id="c-vcd">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VMware Cloud Director</div><div class="cmp-ver">VCD Appliance 10.6.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcd" onchange="tog('vcd')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcd" class="disabled-block">
+          <div class="fg"><label>Appliance Size</label>
+            <select class="fc" id="leg-vcd-size" onchange="calc()">
+              <option value="md" selected>Medium — 3 cells (1 primary + 2 standby) · 8 vCPU/16 GB each</option>
+              <option value="lg">Large — 3 cells + 1 app cell · 16 vCPU/24 GB + 8 vCPU/8 GB</option>
+              <option value="xl">X-Large (VVS) — 3 cells + 2 app cells · 24 vCPU/32 GB + 8 vCPU/8 GB ×2</option>
+            </select>
+          </div>
+          <div style="font-size:.72rem;color:var(--gray)">112 GB min disk per appliance cell. Minimal deployment: 1 primary + 2 standby cells. The VNF workload VMs it manages are sized separately under the <strong>Workload Domain</strong>.</div>
+        </div>
+      </div>
+
+      <!-- VMware Telco Cloud Platform (TCA) -->
+      <div class="cmp" id="c-tcp">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VMware Telco Cloud Platform</div><div class="cmp-ver">Telco Cloud Automation 3.2</div></div>
+          <label class="tog"><input type="checkbox" id="en-tcp" onchange="tog('tcp')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-tcp" class="disabled-block">
+          <div class="fg"><label>TCA Manager Size</label>
+            <select class="fc" id="leg-tcamgr-size" onchange="calc()">
+              <option value="lg" selected>Large — 10 vCPU · 22 GB · 280 GB</option>
+              <option value="xl">X-Large — 18 vCPU · 32 GB · 280 GB (Workflow Hub)</option>
+            </select>
+          </div>
+          <div class="fg"><label>TCA Control Plane (TCA-CP) Size</label>
+            <select class="fc" id="leg-tcacp-size" onchange="calc()">
+              <option value="sm" selected>Small — 6 vCPU · 18 GB · 280 GB</option>
+              <option value="md">Medium — 8 vCPU · 22 GB · 280 GB</option>
+            </select>
+          </div>
+          <div class="fg"><label>Number of TCA-CP Instances (per NFVI/VIM site)</label>
+            <div class="num-row">
+              <button onclick="adj('leg-tcacp-n',-1)">−</button>
+              <input type="number" id="leg-tcacp-n" value="1" min="1" max="50" onchange="calc()">
+              <button onclick="adj('leg-tcacp-n',1)">+</button>
+            </div>
+          </div>
+          <div style="font-size:.72rem;color:var(--gray)">100% of allocated memory must be reserved. TCA Manager is single-instance; TCA-CP is deployed per NFVI/VIM site.</div>
+        </div>
+      </div>
+
+    </div><!-- /grid NFV/CNF Orchestration -->
+
+    </div><!-- /domain-body mgmt -->
+    </div><!-- /domain-blk mgmt -->
+
+    <!-- ═══ MANAGEMENT DOMAIN — VCF 9.1 TARGET ═══ -->
+    <div class="domain-blk domain-mgmt">
+    <div class="domain-hdr">🛡️ Management Domain — VCF 9.1 Target</div>
+    <div class="domain-body">
+
+    <div class="sec-ttl">Core Management Services</div>
+    <div class="grid-3">
+
+      <!-- SDDC Manager -->
+      <div class="cmp on" id="c-vcf-sddc">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">SDDC Manager</div><div class="cmp-ver">Core Workload Domain Manager</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-sddc" checked onchange="togVcf('sddc')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-sddc">
+          <div style="font-size:.75rem;color:var(--gray)">Fixed: Standard — 4 vCPU · 16 GB · ~900 GB · single instance</div>
+        </div>
+      </div>
+
+      <!-- VCF Services Runtime -->
+      <div class="cmp on" id="c-vcf-svcrt">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VCF Services Runtime</div><div class="cmp-ver"><span class="chip c-new">NEW in 9.1</span></div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-svcrt" checked onchange="togVcf('svcrt')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-svcrt">
+          <div style="font-size:.75rem;color:var(--gray)">Fixed: Standard — 42 vCPU · 82 GB · ~300 GB · handles microservices architecture</div>
+        </div>
+      </div>
+
+      <!-- VCF License Server -->
+      <div class="cmp on" id="c-vcf-lic">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VCF License Server</div><div class="cmp-ver">Centralized Licensing Proxy</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-lic" checked onchange="togVcf('lic')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-lic">
+          <div style="font-size:.75rem;color:var(--gray)">Fixed: Standard — 2 vCPU · 4 GB · ~50 GB</div>
+        </div>
+      </div>
+
+    </div><!-- /core grid -->
+
+    <div class="sec-ttl" style="margin-top:1rem">Operations &amp; Automation (auto-enabled from legacy selections)</div>
+    <div class="grid-3">
+
+      <!-- VCF Operations Manager -->
+      <div class="cmp" id="c-vcf-ops">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VCF Operations Manager</div><div class="cmp-ver">Replaces Aria Operations</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-ops" onchange="togVcf('ops')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-ops" class="disabled-block">
+          <div style="font-size:.75rem;color:var(--gray)">Fixed: Standard — 4 vCPU · 16 GB · 274 GB per node · ×3 nodes for HA<br>+ Operations Collector: 4 vCPU · 16 GB · 150 GB</div>
+        </div>
+      </div>
+
+      <!-- VCF Log Management -->
+      <div class="cmp" id="c-vcf-log">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VCF Log Management</div><div class="cmp-ver">Replaces Aria Ops for Logs</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-log" onchange="togVcf('log')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-log" class="disabled-block">
+          <div style="font-size:.75rem;color:var(--gray)">Fixed: Standard — 8 vCPU · 16 GB · ~500 GB</div>
+        </div>
+      </div>
+
+      <!-- VCF Automation -->
+      <div class="cmp" id="c-vcf-aut">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VCF Automation</div><div class="cmp-ver">Replaces Aria Automation</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-aut" onchange="togVcf('aut')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-aut" class="disabled-block">
+          <div class="fg"><label>Deployment Size</label>
+            <select class="fc" id="vcf-aut-size" onchange="calc()">
+              <option value="sm" selected>Small (1-Node) — 24 vCPU · 96 GB · 455 GB</option>
+              <option value="md">Medium (3-Node HA) — 72 vCPU · 288 GB · 1,002 GB</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /ops grid -->
+
+    </div><!-- /domain-body mgmt-target -->
+    </div><!-- /domain-blk mgmt-target -->
+
+    </div><!-- /domain-view mgmt -->
+
+    <!-- ═══════════ WORKLOAD DOMAIN VIEW ═══════════ -->
+    <div class="domain-view" id="view-wkld" style="display:none">
+
+    <!-- ═══ WORKLOAD DOMAIN — LEGACY ═══ -->
+    <div class="domain-blk domain-wkld">
+    <div class="domain-hdr">⚙️ Workload Domain — Current Environment (Legacy)</div>
+    <div class="domain-body">
+
+    <div class="sec-ttl">vSphere Infrastructure</div>
+    <div class="grid-3">
+
+      <!-- vCenter -->
+      <div class="cmp on" id="c-vcenter">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">vCenter Server</div><div class="cmp-ver">vCenter 8.0.x (u1/u2/u3)</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcenter" checked onchange="tog('vcenter')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcenter">
+          <div class="standard-only">
+            <div class="fg"><label>Deployment Size</label>
+              <select class="fc" id="leg-vc-size" onchange="calc()">
+                <option value="tiny">Tiny — 2 vCPU · 14 GB · 579 GB &nbsp;(≤10 Hosts / 100 VMs)</option>
+                <option value="small" selected>Small — 4 vCPU · 21 GB · 694 GB &nbsp;(≤100 Hosts / 1,000 VMs)</option>
+                <option value="medium">Medium — 8 vCPU · 30 GB · 878 GB &nbsp;(≤400 Hosts / 4,000 VMs)</option>
+                <option value="large">Large — 16 vCPU · 37 GB · 1,148 GB (≤1,000 Hosts / 10,000 VMs)</option>
+                <option value="xlarge">X-Large — 24 vCPU · 56 GB · 1,261 GB (≤2,000 Hosts / 35,000 VMs)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per instance</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU</label><input type="number" class="fc" id="cleg-vc-cpu" value="4" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-vc-mem" value="21" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-vc-stor" value="694" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Number of vCenter instances</label>
+            <div class="num-row">
+              <button onclick="adj('leg-vc-n',-1)">−</button>
+              <input type="number" id="leg-vc-n" value="1" min="1" max="20" onchange="calc()">
+              <button onclick="adj('leg-vc-n',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ESXi -->
+      <div class="cmp on" id="c-esxi">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">ESXi Hosts</div><div class="cmp-ver">ESXi 8.0.x (u1/u2/u3)</div></div>
+          <label class="tog"><input type="checkbox" id="en-esxi" checked onchange="tog('esxi')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-esxi">
+          <div class="standard-only">
+            <div class="fg"><label>Host Profile</label>
+              <select class="fc" id="leg-esxi-size" onchange="calc()">
+                <option value="min">Minimum — 2 Cores · 8 GB · 32 GB (bare minimum to boot)</option>
+                <option value="rec" selected>Recommended — 4+ Cores · 12+ GB · 128+ GB (standard prod)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per host</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU / Cores</label><input type="number" class="fc" id="cleg-esxi-cpu" value="4" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-esxi-mem" value="12" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-esxi-stor" value="128" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Total ESXi host count</label>
+            <div class="num-row">
+              <button onclick="adj('leg-esxi-n',-1)">−</button>
+              <input type="number" id="leg-esxi-n" value="8" min="1" max="2000" onchange="calc()">
+              <button onclick="adj('leg-esxi-n',1)">+</button>
+            </div>
+          </div>
+          <div class="fg" style="border-top:1px solid var(--border);padding-top:.5rem;margin-top:.5rem"><label>Physical Host Capacity — for Resource Tax sizing</label></div>
+          <div class="custom-row" style="grid-template-columns:1fr 1fr 1fr">
+            <div class="fg"><label>Cores / Host</label><input type="number" class="fc" id="esxi-tax-cores" value="24" min="1" oninput="calc()"></div>
+            <div class="fg"><label>RAM GB / Host</label><input type="number" class="fc" id="esxi-tax-ram" value="512" min="1" oninput="calc()"></div>
+            <div class="fg"><label>vCPU:pCore Overcommit</label><input type="number" class="fc" id="esxi-tax-overcommit" value="1" min="1" step="0.5" oninput="calc()"></div>
+          </div>
+          <div style="font-size:.7rem;color:var(--gray);margin-top:.2rem">Drives the <strong>Resource Tax — ESXi Hosts Required</strong> metric in Step 2 (physical hosts needed to absorb the Management Domain footprint).</div>
+        </div>
+      </div>
+
+    </div><!-- /grid vSphere -->
+
+    <div class="sec-ttl">NSX Manager</div>
+    <div class="grid-3">
+
+      <!-- NSX Manager -->
+      <div class="cmp on" id="c-nsx">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">NSX Manager</div><div class="cmp-ver">NSX 4.1.x &amp; 4.2.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-nsx" checked onchange="tog('nsx')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-nsx">
+          <div class="standard-only">
+            <div class="fg"><label>Deployment Size (per node)</label>
+              <select class="fc" id="leg-nsx-size" onchange="calc()">
+                <option value="sm">Small — 4 vCPU · 16 GB · 300 GB (PoC / Labs only)</option>
+                <option value="md" selected>Medium — 6 vCPU · 24 GB · 300 GB (Prod ≤128 hosts)</option>
+                <option value="lg">Large — 12 vCPU · 48 GB · 300 GB (Large Prod >128 hosts)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per node</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU</label><input type="number" class="fc" id="cleg-nsx-cpu" value="6" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-nsx-mem" value="24" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-nsx-stor" value="300" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Deployment Mode</label>
+            <select class="fc" id="leg-nsx-ha" onchange="calc()">
+              <option value="1">Single Node (non-HA)</option>
+              <option value="3" selected>3-Node Cluster (HA)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grid NSX Manager -->
+
+    <div class="sec-ttl">vSAN Storage</div>
+    <div class="grid-3">
+
+      <!-- vSAN -->
+      <div class="cmp" id="c-vsan">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">vSAN</div><div class="cmp-ver">vSAN 8.0.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-vsan" onchange="tog('vsan')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vsan" class="disabled-block">
+          <div class="fg"><label>Raw usable capacity (TB)</label>
+            <input type="number" class="fc" id="leg-vsan-tb" value="100" min="1" onchange="calc()">
+          </div>
+          <div class="fg"><label>Protection Policy</label>
+            <select class="fc" id="leg-vsan-ftt" onchange="calc()">
+              <option value="2">RAID-1 FTT=1 — ×2.0 overhead</option>
+              <option value="1.33" selected>RAID-5 FTT=1 (Erasure) — ×1.33 overhead</option>
+              <option value="1.5">RAID-6 FTT=2 — ×1.5 overhead</option>
+              <option value="3">RAID-1 FTT=2 — ×3.0 overhead</option>
+            </select>
+          </div>
+          <div id="vsan-raw-note" style="font-size:.75rem;color:var(--gray);margin-top:.35rem"></div>
+
+          <div class="fg" style="border-top:1px solid var(--border);padding-top:.5rem;margin-top:.5rem"><label>vSAN Architecture (Host CPU/Memory Sizing)</label>
+            <select class="fc" id="leg-vsan-arch" onchange="calc()">
+              <option value="osa" selected>vSAN OSA (Original Storage Architecture)</option>
+              <option value="esa">vSAN ESA (Express Storage Architecture)</option>
+            </select>
+          </div>
+          <div class="fg"><label>Physical CPU Cores per Host</label>
+            <input type="number" class="fc" id="leg-vsan-cores" value="32" min="1" oninput="calc()">
+          </div>
+          <div id="vsan-osa-fields">
+            <div class="custom-row" style="grid-template-columns:1fr 1fr">
+              <div class="fg"><label>Disk Groups / Host</label><input type="number" class="fc" id="leg-vsan-dg" value="2" min="1" max="5" oninput="calc()"></div>
+              <div class="fg"><label>Capacity Devices / Disk Group</label><input type="number" class="fc" id="leg-vsan-cdpg" value="5" min="1" max="7" oninput="calc()"></div>
+            </div>
+          </div>
+          <div id="vsan-host-note" style="font-size:.72rem;color:var(--blue);margin-top:.4rem"></div>
+        </div>
+      </div>
+
+    </div><!-- /grid vSAN -->
+
+    <div class="sec-ttl">NSX Networking (Workload)</div>
+    <div class="grid-3">
+
+      <!-- NSX Host Transport -->
+      <div class="cmp on" id="c-nsxhost">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">NSX Host Transport Nodes</div><div class="cmp-ver">NSX 4.1.x &amp; 4.2.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-nsxhost" checked onchange="tog('nsxhost')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-nsxhost">
+          <div class="standard-only">
+            <div class="fg"><label>Memory overhead per host (per spec)</label>
+              <select class="fc" id="leg-nsxhost-mem" onchange="calc()">
+                <option value="16" selected>16 GB per host</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per host</span>
+            <div class="fg" style="margin-top:.4rem"><label>Memory overhead per host (GB)</label>
+              <input type="number" class="fc" id="cleg-nsxhost-mem" value="16" min="0" oninput="calc()">
+            </div>
+          </div>
+          <div style="font-size:.75rem;color:var(--gray)">Count follows ESXi host count above. Transport node memory is informational — no vCPU allocation required.</div>
+
+          <div class="fg" style="margin-top:.6rem;border-top:1px solid var(--border);padding-top:.5rem">
+            <label style="display:flex;align-items:center;gap:.4rem;cursor:pointer">
+              <input type="checkbox" id="en-edp" onchange="toggleEdp(this)" style="width:14px;height:14px">
+              Enhanced Datapath (EDP) — Dedicated Mode
+            </label>
+          </div>
+          <div id="edp-fields" class="disabled-block">
+            <div class="custom-row" style="grid-template-columns:1fr 1fr">
+              <div class="fg"><label>Dedicated Lcores / NUMA node</label><input type="number" class="fc" id="edp-lcores" value="2" min="0" oninput="calc()"></div>
+              <div class="fg"><label>NUMA Nodes / Host</label><input type="number" class="fc" id="edp-numa" value="2" min="1" oninput="calc()"></div>
+            </div>
+            <div style="font-size:.7rem;color:var(--gray);margin-top:.3rem">EDP Dedicated mode reserves physical CPU cores (lcores) per NUMA node exclusively for datapath processing — withheld from the host's hypervisor scheduling pool. Used for specialized/telco-grade throughput requirements; EDP Standard mode (default) requires no dedicated cores.</div>
+            <div style="font-size:.75rem;font-weight:600;color:var(--blue);margin-top:.3rem" id="edp-total-note"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NSX Edge Nodes (Legacy) -->
+      <div class="cmp on" id="c-nsxedge">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">NSX Edge Nodes</div><div class="cmp-ver">NSX 4.1.x &amp; 4.2.x — N-S Routing &amp; LB</div></div>
+          <label class="tog"><input type="checkbox" id="en-nsxedge" checked onchange="tog('nsxedge')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-nsxedge">
+          <div class="standard-only">
+            <div class="fg"><label>Edge Node Size</label>
+              <select class="fc" id="leg-nsxedge-size" onchange="calc()">
+                <option value="sm">Small — 4 vCPU · 8 GB · 200 GB (PoC only)</option>
+                <option value="md" selected>Medium — 4 vCPU · 16 GB · 200 GB (Prod, limited throughput)</option>
+                <option value="lg">Large — 8 vCPU · 32 GB · 200 GB (Prod)</option>
+                <option value="xl">X-Large — 16 vCPU · 64 GB · 200 GB (High throughput / LB)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per node</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU</label><input type="number" class="fc" id="cleg-nsxedge-cpu" value="8" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-nsxedge-mem" value="32" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-nsxedge-stor" value="200" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Number of Edge Nodes</label>
+            <div class="num-row">
+              <button onclick="adj('leg-nsxedge-n',-1)">−</button>
+              <input type="number" id="leg-nsxedge-n" value="2" min="0" max="20" onchange="calc()">
+              <button onclick="adj('leg-nsxedge-n',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grid NSX Workload -->
+
+    <div class="sec-ttl">xNF Workloads</div>
+
+    <div style="font-size:.78rem;font-weight:700;color:var(--gray);margin:.4rem 0 .5rem">VNF — Workload VMs (orchestration appliance sized under Management Domain)</div>
+    <div class="grid-3">
+
+      <!-- VNF Workload VMs (managed by vCD, appliance itself is in Management Domain) -->
+      <div class="cmp" id="c-vnf">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VNF Workload VMs</div><div class="cmp-ver">Managed by VMware Cloud Director</div></div>
+          <label class="tog"><input type="checkbox" id="en-vnf" onchange="tog('vnf')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vnf" class="disabled-block">
+          <div class="custom-row">
+            <div class="fg"><label>vCPU / VM</label><input type="number" class="fc" id="leg-vnf-cpu" value="4" min="0" oninput="calc()"></div>
+            <div class="fg"><label>Memory GB / VM</label><input type="number" class="fc" id="leg-vnf-mem" value="8" min="0" oninput="calc()"></div>
+            <div class="fg"><label>Storage GB / VM</label><input type="number" class="fc" id="leg-vnf-stor" value="100" min="0" oninput="calc()"></div>
+          </div>
+          <div class="fg"><label>Number of VNF VMs</label>
+            <div class="num-row">
+              <button onclick="adj('leg-vnf-n',-1)">−</button>
+              <input type="number" id="leg-vnf-n" value="10" min="0" max="2000" onchange="calc()">
+              <button onclick="adj('leg-vnf-n',1)">+</button>
+            </div>
+          </div>
+          <div style="font-size:.72rem;color:var(--gray)">The VMware Cloud Director appliance managing these VMs is configured under <strong>Management Domain &rarr; VNF/CNF Orchestration</strong>.</div>
+        </div>
+      </div>
+
+    </div><!-- /grid VNF -->
+
+    <div style="font-size:.78rem;font-weight:700;color:var(--gray);margin:1rem 0 .5rem">CNF — Tanzu Kubernetes Grid (TKGm)</div>
+    <div class="grid-3">
+
+      <!-- TKGm -->
+      <div class="cmp" id="c-tkgm">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">Tanzu Kubernetes Grid (TKGm)</div><div class="cmp-ver">TKGm / TKGs</div></div>
+          <label class="tog"><input type="checkbox" id="en-tkgm" onchange="tog('tkgm')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-tkgm" class="disabled-block">
+          <div class="standard-only">
+            <div class="fg"><label>Management Cluster Profile</label>
+              <select class="fc" id="leg-tkgm-size" onchange="calc()">
+                <option value="dev">Dev / PoC — Single-node control plane</option>
+                <option value="prod" selected>Production — 3-node HA control plane</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — control plane node</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU / node</label><input type="number" class="fc" id="cleg-tkgm-cp-cpu" value="4" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory GB / node</label><input type="number" class="fc" id="cleg-tkgm-cp-mem" value="8" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage GB / node</label><input type="number" class="fc" id="cleg-tkgm-cp-stor" value="80" min="0" oninput="calc()"></div>
+            </div>
+            <span class="cust-badge" style="margin-top:.5rem">Custom — worker node</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU / node</label><input type="number" class="fc" id="cleg-tkgm-wk-cpu" value="4" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory GB / node</label><input type="number" class="fc" id="cleg-tkgm-wk-mem" value="8" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage GB / node</label><input type="number" class="fc" id="cleg-tkgm-wk-stor" value="50" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Workload clusters</label>
+            <div class="num-row">
+              <button onclick="adj('leg-tkgm-cls',-1)">−</button>
+              <input type="number" id="leg-tkgm-cls" value="3" min="1" max="50" onchange="calc()">
+              <button onclick="adj('leg-tkgm-cls',1)">+</button>
+            </div>
+          </div>
+          <div class="fg"><label>Avg worker nodes per cluster</label>
+            <div class="num-row">
+              <button onclick="adj('leg-tkgm-wk',-1)">−</button>
+              <input type="number" id="leg-tkgm-wk" value="3" min="1" max="100" onchange="calc()">
+              <button onclick="adj('leg-tkgm-wk',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grid CNF -->
+
+    </div><!-- /domain-body wkld -->
+    </div><!-- /domain-blk wkld -->
+
+    <!-- ═══ WORKLOAD DOMAIN — VCF 9.1 TARGET ═══ -->
+    <div class="domain-blk domain-wkld">
+    <div class="domain-hdr">⚙️ Workload Domain — VCF 9.1 Target</div>
+    <div class="domain-body">
+
+    <div class="sec-ttl">Core Infrastructure</div>
+    <div class="grid-3">
+
+      <!-- vCenter 9.1 -->
+      <div class="cmp on" id="c-vcf-vc">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">vCenter 9.1</div><div class="cmp-ver">Workload Domain</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-vc" checked onchange="togVcf('vc')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-vc">
+          <div class="fg"><label>Deployment Size</label>
+            <select class="fc" id="vcf-vc-size" onchange="calc()">
+              <option value="sm">Small — 4 vCPU · 21 GB · 734 GB &nbsp;(≤100 Hosts / 1,000 VMs)</option>
+              <option value="md" selected>Medium — 8 vCPU · 30 GB · 933 GB &nbsp;(≤400 Hosts / 4,000 VMs)</option>
+              <option value="lg">Large — 16 vCPU · 39 GB · 1,383 GB (≤1,000 Hosts / 10,000 VMs)</option>
+              <option value="xl">X-Large — 24 vCPU · 58 GB · 2,308 GB (≤2,000 Hosts / 35,000 VMs)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- NSX Manager VCF -->
+      <div class="cmp on" id="c-vcf-nsxmgr">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">NSX Manager</div><div class="cmp-ver">VCF 9.1 Integrated</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-nsxmgr" checked onchange="togVcf('nsxmgr')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-nsxmgr">
+          <div class="fg"><label>Deployment Mode</label>
+            <select class="fc" id="vcf-nsx-ha" onchange="calc()">
+              <option value="1">Single Node (non-HA)</option>
+              <option value="3" selected>3-Node Cluster (HA)</option>
+            </select>
+          </div>
+          <div style="font-size:.75rem;color:var(--gray)">Size is fixed: Medium — 6 vCPU · 24 GB · 300 GB per node</div>
+        </div>
+      </div>
+
+    </div><!-- /core infra grid -->
+
+    <div class="sec-ttl">NSX Edge Networking</div>
+    <div class="grid-3">
+
+      <!-- NSX Edge Nodes -->
+      <div class="cmp on" id="c-vcf-edge">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">NSX Edge Nodes</div><div class="cmp-ver">VKS Routing &amp; Load Balancing</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-edge" checked onchange="togVcf('edge')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-edge">
+          <div class="fg"><label>Edge Node Size</label>
+            <select class="fc" id="vcf-edge-size" onchange="calc()">
+              <option value="lg" selected>Large — 8 vCPU · 32 GB · 200 GB (Recommended for VKS)</option>
+              <option value="xl">X-Large — 16 vCPU · 64 GB · 200 GB (Large-scale / Multi-tenant)</option>
+            </select>
+          </div>
+          <div class="fg"><label>Number of Edge Nodes</label>
+            <div class="num-row">
+              <button onclick="adj('vcf-edge-n',-1)">−</button>
+              <input type="number" id="vcf-edge-n" value="2" min="0" max="20" onchange="calc()">
+              <button onclick="adj('vcf-edge-n',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /edge grid -->
+
+    <div class="sec-ttl" style="margin-top:1rem">Supervisor Control Plane &amp; VKS Worker Nodes</div>
+    <div class="grid-3">
+
+      <!-- Supervisor -->
+      <div class="cmp" id="c-vcf-sup">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">Supervisor Control Plane</div><div class="cmp-ver">VKS Management (×3 nodes/cluster for HA)</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-sup" onchange="togVcf('sup')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-sup" class="disabled-block">
+          <div class="fg"><label>Control Plane Node Size</label>
+            <select class="fc" id="vcf-sup-size" onchange="calc()">
+              <option value="sm" selected>Small — 4 vCPU · 16 GB · 32 GB per node</option>
+              <option value="md">Medium — 8 vCPU · 24 GB · 32 GB per node</option>
+            </select>
+          </div>
+          <div class="fg"><label>Number of Supervisor Clusters</label>
+            <div class="num-row">
+              <button onclick="adj('vcf-sup-n',-1)">−</button>
+              <input type="number" id="vcf-sup-n" value="1" min="1" max="20" onchange="calc()">
+              <button onclick="adj('vcf-sup-n',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VKS Workers -->
+      <div class="cmp" id="c-vcf-vks">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">VKS Worker Nodes</div><div class="cmp-ver">Kubernetes Workload VMs</div></div>
+          <label class="tog"><input type="checkbox" id="en-vcf-vks" onchange="togVcf('vks')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-vcf-vks" class="disabled-block">
+          <div class="fg"><label>Worker Node Size</label>
+            <select class="fc" id="vcf-vks-size" onchange="calc()">
+              <option value="sm">Small — 2 vCPU · 8 GB · 50 GB</option>
+              <option value="std" selected>Standard — 4 vCPU · 16 GB · 100 GB</option>
+              <option value="lg">Large — 8 vCPU · 32 GB · 200 GB</option>
+              <option value="xl">X-Large — 16 vCPU · 64 GB · 400 GB</option>
+            </select>
+          </div>
+          <div class="fg"><label>VKS Clusters</label>
+            <div class="num-row">
+              <button onclick="adj('vcf-vks-cls',-1)">−</button>
+              <input type="number" id="vcf-vks-cls" value="3" min="1" max="100" onchange="calc()">
+              <button onclick="adj('vcf-vks-cls',1)">+</button>
+            </div>
+          </div>
+          <div class="fg"><label>Worker Nodes per Cluster</label>
+            <div class="num-row">
+              <button onclick="adj('vcf-vks-wk',-1)">−</button>
+              <input type="number" id="vcf-vks-wk" value="3" min="1" max="200" onchange="calc()">
+              <button onclick="adj('vcf-vks-wk',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /k8s grid -->
+
+    </div><!-- /domain-body wkld-target -->
+    </div><!-- /domain-blk wkld-target -->
+
+    </div><!-- /domain-view wkld -->
+  </div><!-- /card-body -->
+</div><!-- /card step 1 -->
+
+<!-- ══ STEP 2 — RESULTS ══ -->
+<div class="card">
+  <div class="card-hdr"><div class="step">2</div><h2>VCF 9.1 Resource Summary</h2></div>
+  <div class="card-body">
+    <div class="metrics">
+      <div class="met v"><div class="met-val" id="tot-cpu">—</div><div class="met-lbl">Total vCPU Required</div></div>
+      <div class="met m"><div class="met-val" id="tot-mem">—</div><div class="met-lbl">Total Memory (RAM)</div></div>
+      <div class="met s"><div class="met-val" id="tot-stor">—</div><div class="met-lbl">Total Storage</div></div>
+      <div class="met p"><div class="met-val" id="tot-pcpu">0</div><div class="met-lbl">EDP Dedicated pCPU (Physical Cores)</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:1.25rem">
+      <div class="dom-sum mgmt">
+        <div class="dom-sum-ttl">🛡️ Management Domain Totals</div>
+        <div class="dom-sum-row">
+          <div><strong id="dom-m-cpu">—</strong><span>vCPU</span></div>
+          <div><strong id="dom-m-mem">—</strong><span>Memory</span></div>
+          <div><strong id="dom-m-stor">—</strong><span>Storage</span></div>
+        </div>
+      </div>
+      <div class="dom-sum wkld">
+        <div class="dom-sum-ttl">⚙️ Workload Domain Totals</div>
+        <div class="dom-sum-row">
+          <div><strong id="dom-w-cpu">—</strong><span>vCPU</span></div>
+          <div><strong id="dom-w-mem">—</strong><span>Memory</span></div>
+          <div><strong id="dom-w-stor">—</strong><span>Storage</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Migration Tax Section -->
+    <div style="border:1px solid var(--border);border-radius:8px;padding:1rem;margin-bottom:1rem">
+      <div style="font-weight:700;font-size:.9rem;margin-bottom:.1rem">Migration Resource Tax &mdash; Legacy vs VCF 9.1 (Management + Workload Domains)</div>
+      <div style="font-size:.75rem;color:var(--gray);margin-bottom:.75rem">Delta between your current legacy components and the VCF 9.1 target, split by domain. Positive = additional resources required. Negative = resource freed up. The combined <strong>TOTAL (MANAGEMENT + WORKLOAD)</strong> row in the comparison table below still reflects both domains together.</div>
+
+      <div class="sec-ttl" style="margin-top:0">🛡️ Management Domain Tax</div>
+      <div class="tax-grid">
+        <div class="tax-card" id="tax-cpu-m-card">
+          <div class="tax-ttl">vCPU Overhead</div>
+          <div class="delta-val" id="tax-cpu-m">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-cpu-m-leg">Legacy: —</span>
+            <span class="vcf" id="tax-cpu-m-vcf">VCF 9.1: —</span>
+          </div>
+        </div>
+        <div class="tax-card" id="tax-mem-m-card">
+          <div class="tax-ttl">Memory Overhead</div>
+          <div class="delta-val" id="tax-mem-m">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-mem-m-leg">Legacy: —</span>
+            <span class="vcf" id="tax-mem-m-vcf">VCF 9.1: —</span>
+          </div>
+        </div>
+        <div class="tax-card" id="tax-stor-m-card">
+          <div class="tax-ttl">Storage Overhead</div>
+          <div class="delta-val" id="tax-stor-m">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-stor-m-leg">Legacy: —</span>
+            <span class="vcf" id="tax-stor-m-vcf">VCF 9.1: —</span>
+          </div>
+        </div>
+        <div class="tax-card" id="tax-hosts-card">
+          <div class="tax-ttl">Resource Tax — ESXi Hosts Required</div>
+          <div class="delta-val" id="tax-hosts">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-hosts-leg">Configured: —</span>
+            <span class="vcf" id="tax-hosts-vcf">Bound by: —</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-ttl">⚙️ Workload Domain Tax</div>
+      <div class="tax-grid">
+        <div class="tax-card" id="tax-cpu-w-card">
+          <div class="tax-ttl">vCPU Overhead</div>
+          <div class="delta-val" id="tax-cpu-w">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-cpu-w-leg">Legacy: —</span>
+            <span class="vcf" id="tax-cpu-w-vcf">VCF 9.1: —</span>
+          </div>
+        </div>
+        <div class="tax-card" id="tax-mem-w-card">
+          <div class="tax-ttl">Memory Overhead</div>
+          <div class="delta-val" id="tax-mem-w">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-mem-w-leg">Legacy: —</span>
+            <span class="vcf" id="tax-mem-w-vcf">VCF 9.1: —</span>
+          </div>
+        </div>
+        <div class="tax-card" id="tax-stor-w-card">
+          <div class="tax-ttl">Storage Overhead</div>
+          <div class="delta-val" id="tax-stor-w">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-stor-w-leg">Legacy: —</span>
+            <span class="vcf" id="tax-stor-w-vcf">VCF 9.1: —</span>
+          </div>
+        </div>
+        <div class="tax-card" id="tax-pcpu-card">
+          <div class="tax-ttl">EDP Dedicated pCPU (Physical Cores)</div>
+          <div class="delta-val" id="tax-pcpu">—</div>
+          <div class="row2">
+            <span class="leg" id="tax-pcpu-leg">Legacy: —</span>
+            <span class="vcf" id="tax-pcpu-vcf">VCF 9.1: —</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:.78rem;font-weight:600;color:var(--gray);margin:.75rem 0 .4rem">Component-by-Component Comparison</div>
+      <div style="overflow-x:auto">
+        <table class="comp-tbl" id="comp-tbl">
+          <thead>
+            <tr>
+              <th>Component</th><th>Domain</th>
+              <th>Legacy vCPU</th><th>VCF 9.1 vCPU</th><th>&Delta; vCPU</th>
+              <th>Legacy Mem</th><th>VCF 9.1 Mem</th><th>&Delta; Mem</th>
+              <th>Legacy Stor</th><th>VCF 9.1 Stor</th><th>&Delta; Stor</th>
+            </tr>
+          </thead>
+          <tbody id="comp-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="warn" id="esxi-warn">
+      <strong>ESXi Host Requirement (VCF 9.1 Management Tax):</strong> Management domain hosts must have <strong>24+ physical cores</strong> and <strong>512+ GB RAM</strong> each to absorb all management VMs. A minimum of 3–4 dedicated management hosts is recommended. Workload domain hosts are sized separately for your VM workloads. See the <strong>Resource Tax — ESXi Hosts Required</strong> card above for a live calculation.
+    </div>
+
+    <div id="edp-warn" style="display:none" class="warn"></div>
+
+    <div id="vsan-warn" style="display:none" class="warn"></div>
+
+    <div style="overflow-x:auto">
+      <table class="rtbl" id="rtbl">
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Domain</th>
+            <th>Deployment Size</th>
+            <th>Nodes</th>
+            <th>vCPU Total</th>
+            <th>Memory Total</th>
+            <th>Storage Total</th>
+            <th>Notes / Replaces</th>
+          </tr>
+        </thead>
+        <tbody id="rtbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-sec" onclick="window.print()">&#128424; Print / PDF</button>
+    <button class="btn btn-grn" onclick="copySum()">&#128203; Copy Summary</button>
+    <button class="btn btn-pri" onclick="calc()">&#8635; Recalculate</button>
+  </div>
+</div>
+
+<!-- ══ STEP 4 — CUSTOM COMPONENTS ══ -->
+<div class="card">
+  <div class="card-hdr"><div class="step">3</div><h2>Custom Component Assessment</h2></div>
+  <div class="card-body">
+    <div class="info">Add any additional components with custom resource requirements, plus VMware Avi Load Balancer (NSX Advanced Load Balancer) Controller and Service Engine sizing. These are included in the totals above and are useful for 3rd-party or non-standard components in your environment. Custom components can be assigned to either domain bucket.</div>
+
+    <div class="sec-ttl">VMware Avi Load Balancer (NSX Advanced Load Balancer) Sizing <span class="domain-tag wkld" style="margin-left:.4rem">WORKLOAD DOMAIN</span></div>
+
+    <div class="grid-2">
+
+      <!-- Avi Controller -->
+      <div class="cmp" id="c-avi-ctrl">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">Avi Controller</div><div class="cmp-ver">NSX Advanced Load Balancer 32.1</div></div>
+          <label class="tog"><input type="checkbox" id="en-avi-ctrl" onchange="togAvi('ctrl')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-avi-ctrl" class="disabled-block">
+          <div class="fg"><label>Deployment Mode</label>
+            <select class="fc" id="avi-ctrl-mode" onchange="calc()">
+              <option value="demo">Demo / Evaluation — 1 Node (non-HA)</option>
+              <option value="ha3" selected>Production — 3-Node Cluster (HA)</option>
+            </select>
+          </div>
+          <div class="fg" id="avi-ctrl-flavor-wrap"><label>Controller Flavor (per node)</label>
+            <select class="fc" id="avi-ctrl-flavor" onchange="calc()">
+              <option value="small" selected>Small — 6 vCPU · 32 GB · 512 GB (SE Scale: 0–200)</option>
+              <option value="large">Large — 16 vCPU · 48 GB · 1.4 TB (SE Scale: 200–500)</option>
+              <option value="xlarge">X-Large — 16 vCPU · 64 GB · 1.75 TB (SE Scale: 200–500)</option>
+            </select>
+          </div>
+          <div style="font-size:.72rem;color:var(--gray)">Demo/Eval is fixed at 6 vCPU · 32 GB · 128 GB, single node. Production requires 3 identically-sized nodes.</div>
+        </div>
+      </div>
+
+      <!-- Avi Service Engines -->
+      <div class="cmp" id="c-avi-se">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">Avi Service Engines</div><div class="cmp-ver">vSphere Deployment</div></div>
+          <label class="tog"><input type="checkbox" id="en-avi-se" onchange="togAvi('se')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-avi-se" class="disabled-block">
+          <div class="fg"><label>Number of Service Engines</label>
+            <div class="num-row">
+              <button onclick="adj('avi-se-count',-1)">−</button>
+              <input type="number" id="avi-se-count" value="2" min="0" max="500" onchange="calc()">
+              <button onclick="adj('avi-se-count',1)">+</button>
+            </div>
+          </div>
+          <div class="custom-row">
+            <div class="fg"><label>vCPU / SE (1–64)</label><input type="number" class="fc" id="avi-se-cpu" value="4" min="1" max="64" oninput="calc()"></div>
+            <div class="fg"><label>Memory GB / SE</label><input type="number" class="fc" id="avi-se-mem" value="8" min="2" oninput="calc()"></div>
+            <div class="fg"><label>Disk GB / SE</label><input type="number" class="fc" id="avi-se-disk" value="21" min="15" oninput="calc()"></div>
+          </div>
+          <button class="btn btn-sec" style="padding:.25rem .6rem;font-size:.72rem;margin-top:.3rem" onclick="applyAviSeDefaults()">&#8635; Apply Recommended Memory/Disk for vCPU</button>
+          <div style="font-size:.72rem;color:var(--gray);margin-top:.4rem">Recommended: 2 GB RAM for 1 vCPU, then ~2 GB per additional vCPU core; disk = max(15 GB, 2×RAM + 5 GB). Single SE scales up to 36 vCPU cores (linear CPU scaling); a virtual service can scale out across multiple SEs (L2: up to 4 SEs, L3/ECMP: linear).</div>
+        </div>
+      </div>
+
+    </div><!-- /grid Avi -->
+
+    <div class="sec-ttl" style="margin-top:1rem">Custom Components</div>
+    <div id="custom-list"></div>
+    <button class="btn btn-sec" onclick="addCustom()" style="margin-top:.5rem">+ Add Custom Component</button>
+  </div>
+</div>
+
+<!-- ══ REFERENCE TABLES ══ -->
+<div class="card">
+  <div class="card-hdr"><div class="step" style="background:#5f6368">&#9432;</div><h2>Reference: Component Sizing Data</h2></div>
+  <div class="card-body">
+    <div class="sec-ttl">Legacy VMware Components (Source)</div>
+    <div class="ref-wrap">
+      <table class="ref-tbl">
+        <thead><tr><th>Component &amp; Version</th><th>Deployment Size</th><th>vCPU / Cores</th><th>Memory (RAM)</th><th>Storage</th><th>Scale / Notes</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="6">vCenter Server 8.0.x (u1, u2, u3)</td></tr>
+          <tr><td>vCenter 8.0.x</td><td>Tiny</td><td>2 vCPU</td><td>14 GB</td><td>579 GB</td><td>Up to 10 Hosts / 100 VMs</td></tr>
+          <tr><td>vCenter 8.0.x</td><td>Small</td><td>4 vCPU</td><td>21 GB</td><td>694 GB</td><td>Up to 100 Hosts / 1,000 VMs</td></tr>
+          <tr><td>vCenter 8.0.x</td><td>Medium</td><td>8 vCPU</td><td>30 GB</td><td>878 GB</td><td>Up to 400 Hosts / 4,000 VMs</td></tr>
+          <tr><td>vCenter 8.0.x</td><td>Large</td><td>16 vCPU</td><td>37 GB</td><td>1,148 GB</td><td>Up to 1,000 Hosts / 10,000 VMs</td></tr>
+          <tr><td>vCenter 8.0.x</td><td>X-Large</td><td>24 vCPU</td><td>56 GB</td><td>1,261 GB</td><td>Up to 2,000 Hosts / 35,000 VMs</td></tr>
+          <tr class="grp"><td colspan="6">ESXi 8.0.x (u1, u2, u3)</td></tr>
+          <tr><td>ESXi 8.0.x</td><td>Minimum</td><td>2 Cores</td><td>8 GB</td><td>32 GB</td><td>Bare minimum to boot</td></tr>
+          <tr><td>ESXi 8.0.x</td><td>Recommended</td><td>4+ Cores</td><td>12+ GB</td><td>128+ GB</td><td>Standard production (SD/USB unsupported)</td></tr>
+          <tr class="grp"><td colspan="6">vSAN 8.0 — Host CPU/Memory Sizing</td></tr>
+          <tr><td>vSAN OSA (per host)</td><td>Estimated</td><td>~10% reserved (min 2 cores)</td><td>32 GB minimum</td><td>N/A</td><td>32 GB supports up to 5 disk groups × 7 capacity devices/DG</td></tr>
+          <tr><td>vSAN ESA (per host)</td><td>Documented minimum</td><td>16+ Cores</td><td>128+ GB</td><td>N/A</td><td>Single-tier NVMe, no disk-group memory scaling</td></tr>
+          <tr class="grp"><td colspan="6">NSX Manager 4.1.x &amp; 4.2.x</td></tr>
+          <tr><td>NSX Manager 4.x</td><td>Small</td><td>4 vCPU</td><td>16 GB</td><td>300 GB</td><td>PoC / Labs only</td></tr>
+          <tr><td>NSX Manager 4.x</td><td>Medium</td><td>6 vCPU</td><td>24 GB</td><td>300 GB</td><td>Production (up to 128 hosts)</td></tr>
+          <tr><td>NSX Manager 4.x</td><td>Large</td><td>12 vCPU</td><td>48 GB</td><td>300 GB</td><td>Large Production (&gt;128 hosts)</td></tr>
+          <tr><td>NSX Host Transport Node 4.x</td><td>Transport Node</td><td>N/A</td><td>16 GB</td><td>N/A</td><td>Memory overhead per host</td></tr>
+          <tr><td>NSX Enhanced Datapath — Dedicated Mode</td><td>Dedicated Lcores</td><td>Configurable (lcores × NUMA nodes)</td><td>N/A</td><td>N/A</td><td>Physical CPU cores reserved per host for datapath, withheld from VM scheduling pool</td></tr>
+          <tr><td>NSX Edge Node 4.x</td><td>Small</td><td>4 vCPU</td><td>8 GB</td><td>200 GB</td><td>PoC only — not for production</td></tr>
+          <tr><td>NSX Edge Node 4.x</td><td>Medium</td><td>4 vCPU</td><td>16 GB</td><td>200 GB</td><td>Production, limited throughput</td></tr>
+          <tr><td>NSX Edge Node 4.x</td><td>Large</td><td>8 vCPU</td><td>32 GB</td><td>200 GB</td><td>Production standard</td></tr>
+          <tr><td>NSX Edge Node 4.x</td><td>X-Large</td><td>16 vCPU</td><td>64 GB</td><td>200 GB</td><td>High throughput / load balancing</td></tr>
+          <tr class="grp"><td colspan="6">VMware Cloud Director Appliance 10.6.x (VNF)</td></tr>
+          <tr><td>VCD Appliance</td><td>Medium (per cell)</td><td>8 vCPU</td><td>16 GB</td><td>112 GB</td><td>3 cells (1 primary + 2 standby) · &lt;50 users · 5,000 VMs</td></tr>
+          <tr><td>VCD Appliance</td><td>Large (primary/standby)</td><td>16 vCPU</td><td>24 GB</td><td>112 GB</td><td>3 cells + 1 app cell (8 vCPU/8 GB) · &lt;100 users · 5,000 VMs</td></tr>
+          <tr><td>VCD Appliance</td><td>X-Large VVS (primary/standby)</td><td>24 vCPU</td><td>32 GB</td><td>112 GB</td><td>3 cells + 2 app cells (8 vCPU/8 GB ea) · &lt;100 users · 15,000 VMs</td></tr>
+          <tr class="grp"><td colspan="6">VMware Telco Cloud Automation 3.2 (CNF)</td></tr>
+          <tr><td>TCA Manager</td><td>Large</td><td>10 vCPU</td><td>22 GB</td><td>280 GB</td><td>Single instance</td></tr>
+          <tr><td>TCA Manager</td><td>X-Large</td><td>18 vCPU</td><td>32 GB</td><td>280 GB</td><td>Required for Workflow Hub</td></tr>
+          <tr><td>TCA Control Plane (TCA-CP)</td><td>Small</td><td>6 vCPU</td><td>18 GB</td><td>280 GB</td><td>Deployed per NFVI/VIM site</td></tr>
+          <tr><td>TCA Control Plane (TCA-CP)</td><td>Medium</td><td>8 vCPU</td><td>22 GB</td><td>280 GB</td><td>Deployed per NFVI/VIM site</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="sec-ttl" style="margin-top:1rem">VCF 9.1 Target Components</div>
+    <div class="ref-wrap">
+      <table class="ref-tbl">
+        <thead><tr><th>Component</th><th>Deployment Size</th><th>vCPU</th><th>Memory (RAM)</th><th>Storage</th><th>Scale / Notes</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="6">vCenter 9.1</td></tr>
+          <tr><td>vCenter 9.1</td><td>Small (Default Disk)</td><td>4</td><td>21 GB</td><td>734 GB</td><td>Up to 100 Hosts / 1,000 VMs</td></tr>
+          <tr><td>vCenter 9.1</td><td>Medium (Default Disk)</td><td>8</td><td>30 GB</td><td>933 GB</td><td>Up to 400 Hosts / 4,000 VMs</td></tr>
+          <tr><td>vCenter 9.1</td><td>Large (Default Disk)</td><td>16</td><td>39 GB</td><td>1,383 GB</td><td>Up to 1,000 Hosts / 10,000 VMs</td></tr>
+          <tr><td>vCenter 9.1</td><td>X-Large (Default Disk)</td><td>24</td><td>58 GB</td><td>2,308 GB</td><td>Up to 2,000 Hosts / 35,000 VMs</td></tr>
+          <tr class="grp"><td colspan="6">Core VCF 9.1 Management Services</td></tr>
+          <tr><td>ESXi Host (Management)</td><td>Minimum Required</td><td>24+ Cores</td><td>512+ GB</td><td>128+ GB</td><td>High core count to absorb VCF 9.1 management tax</td></tr>
+          <tr><td>NSX Manager</td><td>Medium</td><td>6</td><td>24 GB</td><td>300 GB</td><td>3 nodes required for HA</td></tr>
+          <tr><td>SDDC Manager</td><td>Standard</td><td>4</td><td>16 GB</td><td>~900 GB</td><td>Core VCF workload domain manager</td></tr>
+          <tr><td>VCF Services Runtime</td><td>Standard</td><td>42</td><td>82 GB</td><td>~300 GB</td><td><span class="chip c-new">NEW in 9.1</span> Handles microservices architecture</td></tr>
+          <tr><td>VCF License Server</td><td>Standard</td><td>2</td><td>4 GB</td><td>~50 GB</td><td>Centralized licensing proxy</td></tr>
+          <tr><td>VCF Operations Manager</td><td>Standard</td><td>4</td><td>16 GB</td><td>274 GB</td><td>Replaces Aria Operations (3 nodes for HA)</td></tr>
+          <tr><td>VCF Operations Collector</td><td>Standard</td><td>4</td><td>16 GB</td><td>150 GB</td><td>Handles metric collection</td></tr>
+          <tr><td>VCF Log Management</td><td>Standard</td><td>8</td><td>16 GB</td><td>~500 GB</td><td>Replaces Aria Operations for Logs</td></tr>
+          <tr class="grp"><td colspan="6">VCF Automation</td></tr>
+          <tr><td>VCF Automation</td><td>Small (1-Node)</td><td>24</td><td>96 GB</td><td>455 GB</td><td>Massive compute even for smallest deployment</td></tr>
+          <tr><td>VCF Automation</td><td>Medium (3-Node HA)</td><td>72</td><td>288 GB</td><td>1,002 GB</td><td>Standard production HA deployment</td></tr>
+          <tr class="grp"><td colspan="6">Supervisor &amp; VKS</td></tr>
+          <tr><td>Supervisor Control Plane</td><td>Small</td><td>4</td><td>16 GB</td><td>32 GB</td><td>VKS Management (3 nodes required for HA)</td></tr>
+          <tr><td>Supervisor Control Plane</td><td>Medium</td><td>8</td><td>24 GB</td><td>32 GB</td><td>Standard enterprise container environments</td></tr>
+          <tr><td>NSX Edge Node</td><td>Large</td><td>8</td><td>32 GB</td><td>200 GB</td><td>Recommended for VKS routing and load balancing</td></tr>
+          <tr><td>NSX Edge Node</td><td>X-Large</td><td>16</td><td>64 GB</td><td>200 GB</td><td>Large-scale or multi-tenant / Service Provider</td></tr>
+          <tr class="grp"><td colspan="6">VMware Avi Load Balancer (NSX Advanced Load Balancer) 32.1</td></tr>
+          <tr><td>Avi Controller</td><td>Demo / Evaluation</td><td>6</td><td>32 GB</td><td>128 GB</td><td>Single node, non-HA</td></tr>
+          <tr><td>Avi Controller</td><td>Small</td><td>6</td><td>32 GB</td><td>512 GB</td><td>SE Scale: 0–200 · 3 nodes required for HA</td></tr>
+          <tr><td>Avi Controller</td><td>Large</td><td>16</td><td>48 GB</td><td>1.4 TB</td><td>SE Scale: 200–500 · 3 nodes required for HA</td></tr>
+          <tr><td>Avi Controller</td><td>X-Large</td><td>16</td><td>64 GB</td><td>1.75 TB</td><td>SE Scale: 200–500 · 3 nodes required for HA</td></tr>
+          <tr><td>Avi Service Engine (vSphere)</td><td>Custom</td><td>1–64 vCPU</td><td>2 GB (1 vCPU), ~2 GB/core beyond</td><td>max(15 GB, 2×RAM+5 GB)</td><td>For vSphere, CPU cores = vCPUs assigned to the SE VM. Linear CPU scaling up to 36 vCPU/SE</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+// ── Sizing Data ──────────────────────────────────────────────
+const LEG_VC = {
+  tiny:  {cpu:2,  mem:14,  stor:579},
+  small: {cpu:4,  mem:21,  stor:694},
+  medium:{cpu:8,  mem:30,  stor:878},
+  large: {cpu:16, mem:37,  stor:1148},
+  xlarge:{cpu:24, mem:56,  stor:1261}
+};
+const LEG_ESXI = {
+  min:{cpu:2, mem:8,  stor:32},
+  rec:{cpu:4, mem:12, stor:128}
+};
+const LEG_NSX = {
+  sm:{cpu:4,  mem:16, stor:300},
+  md:{cpu:6,  mem:24, stor:300},
+  lg:{cpu:12, mem:48, stor:300}
+};
+const LEG_NSXEDGE = {
+  sm:{cpu:4,  mem:8,  stor:200},
+  md:{cpu:4,  mem:16, stor:200},
+  lg:{cpu:8,  mem:32, stor:200},
+  xl:{cpu:16, mem:64, stor:200}
+};
+const LEG_ARIAOPS = {
+  xs:{cpu:4,  mem:16, stor:274},
+  sm:{cpu:4,  mem:16, stor:274},
+  md:{cpu:8,  mem:32, stor:500},
+  lg:{cpu:16, mem:48, stor:1000}
+};
+const LEG_ARIAAUT = {
+  sm:{cpu:24, mem:96,  stor:455},
+  md:{cpu:72, mem:288, stor:1002}
+};
+// VMware Cloud Director appliance — cells:standard primary/standby, appCells:optional application cells (Large/X-Large only)
+const VCD = {
+  md:{cellCpu:8,  cellMem:16, cells:3, appCpu:0, appMem:0, appCells:0, disk:112, label:'Medium — 3 cells (1 primary + 2 standby)'},
+  lg:{cellCpu:16, cellMem:24, cells:3, appCpu:8, appMem:8, appCells:1, disk:112, label:'Large — 3 cells + 1 app cell'},
+  xl:{cellCpu:24, cellMem:32, cells:3, appCpu:8, appMem:8, appCells:2, disk:112, label:'X-Large (VVS) — 3 cells + 2 app cells'}
+};
+const TCA_MGR = {
+  lg:{cpu:10, mem:22, stor:280, label:'Large'},
+  xl:{cpu:18, mem:32, stor:280, label:'X-Large'}
+};
+const TCA_CP = {
+  sm:{cpu:6, mem:18, stor:280, label:'Small'},
+  md:{cpu:8, mem:22, stor:280, label:'Medium'}
+};
+const VCF_VC = {
+  sm:{cpu:4,  mem:21,  stor:734,  sc:'≤100 Hosts / 1,000 VMs'},
+  md:{cpu:8,  mem:30,  stor:933,  sc:'≤400 Hosts / 4,000 VMs'},
+  lg:{cpu:16, mem:39,  stor:1383, sc:'≤1,000 Hosts / 10,000 VMs'},
+  xl:{cpu:24, mem:58,  stor:2308, sc:'≤2,000 Hosts / 35,000 VMs'}
+};
+const VCF_EDGE = {
+  lg:{cpu:8,  mem:32, stor:200, note:'Recommended for VKS routing & LB'},
+  xl:{cpu:16, mem:64, stor:200, note:'Large-scale / multi-tenant'}
+};
+const VCF_AUT = {
+  sm:{cpu:24, mem:96,  stor:455,  nodes:1, note:'Smallest deployment'},
+  md:{cpu:72, mem:288, stor:1002, nodes:3, note:'Standard production HA'}
+};
+const VCF_SUP = {
+  sm:{cpu:4, mem:16, stor:32, note:'VKS Mgmt — 3 nodes/cluster for HA'},
+  md:{cpu:8, mem:24, stor:32, note:'Standard enterprise containers'}
+};
+const VCF_VKS = {
+  sm: {cpu:2,  mem:8,  stor:50},
+  std:{cpu:4,  mem:16, stor:100},
+  lg: {cpu:8,  mem:32, stor:200},
+  xl: {cpu:16, mem:64, stor:400}
+};
+const AVI_CTRL = {
+  demo:  {cpu:6,  mem:32, stor:128,  note:'Demo / Evaluation (single node, non-HA)'},
+  small: {cpu:6,  mem:32, stor:512,  note:'SE Scale: 0–200 Service Engines'},
+  large: {cpu:16, mem:48, stor:1434, note:'SE Scale: 200–500 Service Engines'},
+  xlarge:{cpu:16, mem:64, stor:1792, note:'SE Scale: 200–500 Service Engines'}
+};
+const SDDC   = {cpu:4,  mem:16, stor:900,  note:'Core VCF workload domain manager'};
+const SVC_RT = {cpu:42, mem:82, stor:300,  note:'NEW — microservices architecture'};
+const LIC    = {cpu:2,  mem:4,  stor:50,   note:'Centralized licensing proxy'};
+const NSX_MD = {cpu:6,  mem:24, stor:300};
+const OPS_MG = {cpu:4,  mem:16, stor:274,  note:'Replaces Aria Operations'};
+const OPS_CL = {cpu:4,  mem:16, stor:150,  note:'Metric collection'};
+const LOG_MG = {cpu:8,  mem:16, stor:500,  note:'Replaces Aria Ops for Logs'};
+
+// ── State ────────────────────────────────────────────────────
+const legEn = {vcenter:true,esxi:true,vsan:false,nsx:true,nsxhost:true,nsxedge:true,tkgm:false,ariaops:false,ariaaut:false,arialog:false,vcd:false,tcp:false,vnf:false};
+const vcfEn = {vc:true,nsxmgr:true,edge:true,sddc:true,svcrt:true,lic:true,ops:false,log:false,aut:false,sup:false,vks:false};
+const aviEn = {ctrl:false,se:false};
+let customs = [];
+let custIdx = 0;
+let legMode = 'standard';
+
+// ── Helpers ──────────────────────────────────────────────────
+function v(id){return document.getElementById(id)}
+function adj(id,d){const el=v(id);el.value=Math.max(parseInt(el.min||0),parseInt(el.value)+d);calc()}
+function fmt(n){return n.toLocaleString()}
+function fmtS(gb){return gb>=1024?(gb/1024).toFixed(1)+' TB':gb+' GB'}
+
+function tog(name){
+  const cb=v('en-'+name);
+  legEn[name]=cb.checked;
+  const b=v('b-'+name), c=v('c-'+name);
+  if(b) b.classList.toggle('disabled-block',!cb.checked);
+  if(c) c.classList.toggle('on',cb.checked);
+  if(name==='ariaops') setVcfEn('ops',cb.checked);
+  if(name==='ariaaut') setVcfEn('aut',cb.checked);
+  if(name==='arialog') setVcfEn('log',cb.checked);
+  if(name==='tkgm'){setVcfEn('sup',cb.checked);setVcfEn('vks',cb.checked)}
+  calc();
+}
+
+function toggleEdp(cb){
+  v('edp-fields').classList.toggle('disabled-block',!cb.checked);
+  calc();
+}
+
+function togVcf(name){
+  const cb=v('en-vcf-'+name);
+  vcfEn[name]=cb.checked;
+  const b=v('b-vcf-'+name), c=v('c-vcf-'+name);
+  if(b) b.classList.toggle('disabled-block',!cb.checked);
+  if(c) c.classList.toggle('on',cb.checked);
+  calc();
+}
+
+function setVcfEn(name,on){
+  vcfEn[name]=on;
+  const cb=v('en-vcf-'+name);
+  if(cb) cb.checked=on;
+  const b=v('b-vcf-'+name), c=v('c-vcf-'+name);
+  if(b) b.classList.toggle('disabled-block',!on);
+  if(c) c.classList.toggle('on',on);
+}
+
+function togAvi(name){
+  const cb=v('en-avi-'+name);
+  aviEn[name]=cb.checked;
+  const b=v('b-avi-'+name), c=v('c-avi-'+name);
+  if(b) b.classList.toggle('disabled-block',!cb.checked);
+  if(c) c.classList.toggle('on',cb.checked);
+  calc();
+}
+
+function aviSeDefaults(cpu){
+  const mem=cpu<=1?2:2*cpu;
+  const stor=Math.max(15,2*mem+5);
+  return {mem,stor};
+}
+function applyAviSeDefaults(){
+  const cpu=parseInt(v('avi-se-cpu').value)||1;
+  const d=aviSeDefaults(cpu);
+  v('avi-se-mem').value=d.mem;
+  v('avi-se-disk').value=d.stor;
+  calc();
+}
+
+function preset(sz,el){
+  document.querySelectorAll('#vcf-preset-tabs .dtab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  const P={
+    small:     {'vcf-vc-size':'sm','vcf-nsx-ha':'1','vcf-edge-n':'1','vcf-edge-size':'lg','vcf-sup-n':'1','vcf-sup-size':'sm','vcf-vks-cls':'1','vcf-vks-wk':'3','vcf-vks-size':'sm','vcf-aut-size':'sm'},
+    standard:  {'vcf-vc-size':'md','vcf-nsx-ha':'3','vcf-edge-n':'2','vcf-edge-size':'lg','vcf-sup-n':'1','vcf-sup-size':'sm','vcf-vks-cls':'3','vcf-vks-wk':'3','vcf-vks-size':'std','vcf-aut-size':'sm'},
+    production:{'vcf-vc-size':'lg','vcf-nsx-ha':'3','vcf-edge-n':'4','vcf-edge-size':'xl','vcf-sup-n':'2','vcf-sup-size':'md','vcf-vks-cls':'5','vcf-vks-wk':'5','vcf-vks-size':'lg','vcf-aut-size':'md'}
+  };
+  Object.entries(P[sz]).forEach(([id,val])=>{const e=v(id);if(e)e.value=val});
+  calc();
+}
+
+// ── Domain view switcher ─────────────────────────────────────
+function setDomainView(view,el){
+  document.querySelectorAll('#domain-view-tabs .dtab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  v('view-mgmt').style.display = view==='mgmt' ? '' : 'none';
+  v('view-wkld').style.display = view==='wkld' ? '' : 'none';
+}
+
+// ── Custom mode ──────────────────────────────────────────────
+function setLegMode(mode,el){
+  document.querySelectorAll('#leg-mode-tabs .dtab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  legMode=mode;
+  if(mode==='custom') syncCustomFromStandard();
+  document.querySelectorAll('.standard-only').forEach(e=>e.style.display=mode==='standard'?'':'none');
+  document.querySelectorAll('.custom-only').forEach(e=>e.style.display=mode==='custom'?'':'none');
+  calc();
+}
+
+function syncCustomFromStandard(){
+  const vcD=LEG_VC[v('leg-vc-size').value];
+  v('cleg-vc-cpu').value=vcD.cpu; v('cleg-vc-mem').value=vcD.mem; v('cleg-vc-stor').value=vcD.stor;
+
+  const esxiD=LEG_ESXI[v('leg-esxi-size').value];
+  v('cleg-esxi-cpu').value=esxiD.cpu; v('cleg-esxi-mem').value=esxiD.mem; v('cleg-esxi-stor').value=esxiD.stor;
+
+  const nsxD=LEG_NSX[v('leg-nsx-size').value];
+  v('cleg-nsx-cpu').value=nsxD.cpu; v('cleg-nsx-mem').value=nsxD.mem; v('cleg-nsx-stor').value=nsxD.stor;
+
+  v('cleg-nsxhost-mem').value=v('leg-nsxhost-mem').value;
+
+  const nsxEdgeD=LEG_NSXEDGE[v('leg-nsxedge-size').value];
+  v('cleg-nsxedge-cpu').value=nsxEdgeD.cpu; v('cleg-nsxedge-mem').value=nsxEdgeD.mem; v('cleg-nsxedge-stor').value=nsxEdgeD.stor;
+
+  const ariaOpsD=LEG_ARIAOPS[v('leg-ariaops-size').value];
+  v('cleg-ariaops-cpu').value=ariaOpsD.cpu; v('cleg-ariaops-mem').value=ariaOpsD.mem; v('cleg-ariaops-stor').value=ariaOpsD.stor;
+
+  const ariaAutD=LEG_ARIAAUT[v('leg-ariaaut-size').value];
+  v('cleg-ariaaut-cpu').value=ariaAutD.cpu; v('cleg-ariaaut-mem').value=ariaAutD.mem; v('cleg-ariaaut-stor').value=ariaAutD.stor;
+}
+
+// ── Legacy value getters (standard vs custom) ────────────────
+function getLegVC(){
+  if(legMode==='custom') return {cpu:+v('cleg-vc-cpu').value||0, mem:+v('cleg-vc-mem').value||0, stor:+v('cleg-vc-stor').value||0};
+  return LEG_VC[v('leg-vc-size').value];
+}
+function getLegNsx(){
+  if(legMode==='custom') return {cpu:+v('cleg-nsx-cpu').value||0, mem:+v('cleg-nsx-mem').value||0, stor:+v('cleg-nsx-stor').value||0};
+  return LEG_NSX[v('leg-nsx-size').value];
+}
+function getLegNsxEdge(){
+  if(legMode==='custom') return {cpu:+v('cleg-nsxedge-cpu').value||0, mem:+v('cleg-nsxedge-mem').value||0, stor:+v('cleg-nsxedge-stor').value||0};
+  return LEG_NSXEDGE[v('leg-nsxedge-size').value];
+}
+function getLegAriaOps(){
+  if(legMode==='custom') return {cpu:+v('cleg-ariaops-cpu').value||0, mem:+v('cleg-ariaops-mem').value||0, stor:+v('cleg-ariaops-stor').value||0};
+  return LEG_ARIAOPS[v('leg-ariaops-size').value];
+}
+function getLegAriaAut(){
+  if(legMode==='custom') return {cpu:+v('cleg-ariaaut-cpu').value||0, mem:+v('cleg-ariaaut-mem').value||0, stor:+v('cleg-ariaaut-stor').value||0};
+  return LEG_ARIAAUT[v('leg-ariaaut-size').value];
+}
+function getLegAriaLog(){
+  if(legMode==='custom') return {cpu:+v('cleg-arialog-cpu').value||0, mem:+v('cleg-arialog-mem').value||0, stor:+v('cleg-arialog-stor').value||0};
+  return {cpu:8, mem:16, stor:200};
+}
+
+// ── Render helpers ───────────────────────────────────────────
+function row(domain,name,size,nodes,cpu,mem,stor,noteHtml,cls=''){
+  const dchip = domain==='m' ? '<span class="domain-tag mgmt">MGMT</span>' : '<span class="domain-tag wkld">WKLD</span>';
+  return `<tr class="${cls}">
+    <td><strong>${name}</strong></td>
+    <td>${dchip}</td>
+    <td>${size}</td>
+    <td><span class="chip c-mul">×${nodes}</span></td>
+    <td><span class="chip c-cpu">${fmt(cpu)}</span></td>
+    <td><span class="chip c-mem">${fmt(mem)} GB</span></td>
+    <td><span class="chip c-stor">${fmtS(stor)}</span></td>
+    <td style="font-size:.75rem">${noteHtml}</td>
+  </tr>`;
+}
+function sec(label){return `<tr class="sec"><td colspan="8">${label}</td></tr>`;}
+function domSubtotal(label,cpu,mem,stor){
+  return `<tr class="sec" style="background:#eef3f8;color:var(--dark)">
+    <td colspan="4"><strong>${label}</strong></td>
+    <td><strong>${fmt(cpu)}</strong></td>
+    <td><strong>${fmt(mem)} GB</strong></td>
+    <td><strong>${fmtS(stor)}</strong></td>
+    <td></td>
+  </tr>`;
+}
+function totRow(cpu,mem,stor){
+  return `<tr class="tot">
+    <td colspan="4"><strong>TOTAL VCF 9.1 RESOURCE REQUIREMENT</strong></td>
+    <td><strong>${fmt(cpu)} vCPU</strong></td>
+    <td><strong>${fmt(mem)} GB</strong></td>
+    <td><strong>${fmtS(stor)}</strong></td>
+    <td></td>
+  </tr>`;
+}
+
+// ── Main calculation ─────────────────────────────────────────
+function calc(){
+  let mgmtHtml='', wkldHtml='';
+  let mCPU=0,mMEM=0,mSTOR=0, wCPU=0,wMEM=0,wSTOR=0;
+  function addRow(domain,rowHtml,cpu,mem,stor){
+    if(domain==='m'){ mgmtHtml+=rowHtml; mCPU+=cpu; mMEM+=mem; mSTOR+=stor; }
+    else { wkldHtml+=rowHtml; wCPU+=cpu; wMEM+=mem; wSTOR+=stor; }
+  }
+
+  // vSAN note + host CPU/Memory sizing (OSA vs ESA)
+  if(legEn.vsan){
+    const raw=parseFloat(v('leg-vsan-tb').value)||0;
+    const ftt=parseFloat(v('leg-vsan-ftt').value)||1.33;
+    const needed=(raw*ftt*1024).toFixed(0);
+    v('vsan-raw-note').textContent=`Raw needed with overhead: ~${fmtS(+needed)}`;
+
+    const vArch=v('leg-vsan-arch').value;
+    v('vsan-osa-fields').style.display=vArch==='osa'?'':'none';
+    const vCores=parseInt(v('leg-vsan-cores').value)||0;
+    const vHostN=parseInt(v('leg-esxi-n').value)||0;
+
+    let vMemPerHost, vReserveCores=0, vHostNote;
+    if(vArch==='esa'){
+      vMemPerHost=128;
+      const okCores=vCores>=16;
+      vHostNote=`<strong>vSAN ESA minimum:</strong> 128 GB memory/host &middot; 16+ CPU cores/host (single-tier NVMe, no disk-group scaling). Entered ${vCores} core(s)/host ${okCores?'meets the minimum.':'<strong style="color:var(--red)">is below the 16-core minimum.</strong>'}`;
+    } else {
+      const vDg=parseInt(v('leg-vsan-dg').value)||1;
+      const vCdpg=parseInt(v('leg-vsan-cdpg').value)||1;
+      vMemPerHost=Math.max(32,Math.round(8+vDg*2+vDg*vCdpg*0.4));
+      vReserveCores=Math.max(2,Math.ceil(vCores*0.10));
+      vHostNote=`<strong>vSAN OSA estimate:</strong> ~${vMemPerHost} GB memory/host for ${vDg} disk group(s) &times; ${vCdpg} capacity device(s) (32 GB documented minimum for 5 DG &times; 7 devices). Reserve ~10% CPU (min 2 cores) for vSAN storage services — ${vReserveCores} of ${vCores} core(s)/host.`;
+    }
+    v('vsan-host-note').innerHTML=vHostNote;
+
+    v('vsan-warn').style.display='block';
+    v('vsan-warn').innerHTML=`<strong>vSAN Note:</strong> Your current vSAN raw usable capacity of <strong>${raw} TB</strong> with the selected policy requires approximately <strong>${fmtS(+needed)}</strong> of physical raw capacity. In VCF 9.1, vSAN ESA (Express Storage Architecture) replaces the traditional vSAN OSA. ESA requires NVMe/SSD-only hosts. Validate storage compatibility before migration.<br><br>${vHostNote} Across <strong>${vHostN}</strong> host(s) in the vSAN cluster: <strong>${fmt(vMemPerHost*vHostN)} GB</strong> total host memory required${vReserveCores?` &middot; <strong>${fmt(vReserveCores*vHostN)}</strong> total CPU cores to reserve`:''}. These are physical host sizing figures — separate from the vCPU/Memory management-plane totals below.`;
+  } else {
+    v('vsan-warn').style.display='none';
+  }
+
+  // EDP Dedicated lcores (NSX Host Transport Nodes)
+  const edpOn=legEn.nsxhost && v('en-edp').checked;
+  const edpLcores=parseInt(v('edp-lcores').value)||0;
+  const edpNuma=parseInt(v('edp-numa').value)||1;
+  const edpHostN=parseInt(v('leg-esxi-n').value)||0;
+  const edpTotal=edpOn?edpLcores*edpNuma*edpHostN:0;
+  if(edpOn){
+    v('edp-total-note').textContent=`Total dedicated physical cores reserved: ${edpTotal} (${edpLcores} lcores × ${edpNuma} NUMA node(s) × ${edpHostN} hosts)`;
+  } else {
+    v('edp-total-note').textContent='';
+  }
+  if(edpTotal>0){
+    v('edp-warn').style.display='block';
+    v('edp-warn').innerHTML=`<strong>NSX Enhanced Datapath (EDP) — Dedicated Mode:</strong> <strong>${edpTotal}</strong> physical CPU core(s) (lcores) are reserved across <strong>${edpHostN}</strong> ESXi host(s) for dedicated datapath processing (${edpLcores} lcores &times; ${edpNuma} NUMA node(s) per host). These cores are withheld from the host's hypervisor scheduling pool for VM workloads — they are included in the vCPU total below and should be added on top of the 24+ physical core minimum when sizing management/transport hosts.`;
+  } else {
+    v('edp-warn').style.display='none';
+  }
+
+  // ── MANAGEMENT DOMAIN rows ──
+  if(vcfEn.sddc){
+    addRow('m', row('m','SDDC Manager','Standard',1,SDDC.cpu,SDDC.mem,SDDC.stor,SDDC.note), SDDC.cpu,SDDC.mem,SDDC.stor);
+  }
+  if(vcfEn.svcrt){
+    addRow('m', row('m','VCF Services Runtime','Standard',1,SVC_RT.cpu,SVC_RT.mem,SVC_RT.stor,'<span class="chip c-new">NEW in VCF 9.1</span> '+SVC_RT.note), SVC_RT.cpu,SVC_RT.mem,SVC_RT.stor);
+  }
+  if(vcfEn.lic){
+    addRow('m', row('m','VCF License Server','Standard',1,LIC.cpu,LIC.mem,LIC.stor,LIC.note), LIC.cpu,LIC.mem,LIC.stor);
+  }
+  let nsxHa=parseInt(v('vcf-nsx-ha').value)||1;
+  if(vcfEn.ops){
+    addRow('m', row('m','VCF Operations Manager','Standard (×3 HA)',3,OPS_MG.cpu*3,OPS_MG.mem*3,OPS_MG.stor*3,
+      '<span class="chip c-ha">HA</span> <span class="chip c-rep">Replaces: Aria Operations</span>'), OPS_MG.cpu*3,OPS_MG.mem*3,OPS_MG.stor*3);
+    addRow('m', row('m','VCF Operations Collector','Standard',1,OPS_CL.cpu,OPS_CL.mem,OPS_CL.stor,OPS_CL.note), OPS_CL.cpu,OPS_CL.mem,OPS_CL.stor);
+  }
+  if(vcfEn.log){
+    addRow('m', row('m','VCF Log Management','Standard',1,LOG_MG.cpu,LOG_MG.mem,LOG_MG.stor,
+      '<span class="chip c-rep">Replaces: Aria Ops for Logs</span>'), LOG_MG.cpu,LOG_MG.mem,LOG_MG.stor);
+  }
+  if(vcfEn.aut){
+    const aS=v('vcf-aut-size').value, aD=VCF_AUT[aS];
+    addRow('m', row('m','VCF Automation',aS==='sm'?'Small (1-Node)':'Medium (3-Node HA)',aD.nodes,aD.cpu,aD.mem,aD.stor,
+      (aD.nodes>1?'<span class="chip c-ha">HA</span> ':'')+'<span class="chip c-rep">Replaces: Aria Automation</span> '+aD.note), aD.cpu,aD.mem,aD.stor);
+  }
+
+  // ── WORKLOAD DOMAIN rows ──
+  if(vcfEn.vc){
+    const vcSz=v('vcf-vc-size').value, vcD=VCF_VC[vcSz];
+    addRow('w', row('w','vCenter 9.1',{sm:'Small',md:'Medium',lg:'Large',xl:'X-Large'}[vcSz],1,vcD.cpu,vcD.mem,vcD.stor,vcD.sc), vcD.cpu,vcD.mem,vcD.stor);
+  }
+  if(vcfEn.nsxmgr){
+    addRow('w', row('w','NSX Manager',nsxHa===3?'Medium (3-Node HA)':'Medium (Single)',nsxHa,NSX_MD.cpu*nsxHa,NSX_MD.mem*nsxHa,NSX_MD.stor*nsxHa,
+      (nsxHa===3?'<span class="chip c-ha">HA</span> ':'')+`${nsxHa} node(s) · 6 vCPU · 24 GB each`), NSX_MD.cpu*nsxHa,NSX_MD.mem*nsxHa,NSX_MD.stor*nsxHa);
+  }
+  const edgeSz=v('vcf-edge-size').value, edgeN=parseInt(v('vcf-edge-n').value)||0;
+  if(vcfEn.edge && edgeN>0){
+    const eD=VCF_EDGE[edgeSz];
+    addRow('w', row('w','NSX Edge Nodes',{lg:'Large',xl:'X-Large'}[edgeSz],edgeN,eD.cpu*edgeN,eD.mem*edgeN,eD.stor*edgeN,eD.note), eD.cpu*edgeN,eD.mem*edgeN,eD.stor*edgeN);
+  }
+
+  if(edpTotal>0){
+    wkldHtml += `<tr>
+      <td><strong>NSX Enhanced Datapath — Dedicated Lcores</strong></td>
+      <td><span class="domain-tag wkld">WKLD</span></td>
+      <td>${edpLcores} lcores &times; ${edpNuma} NUMA/host</td>
+      <td><span class="chip c-mul">×${edpHostN}</span></td>
+      <td><span class="chip c-new">${fmt(edpTotal)} pCPU</span></td>
+      <td><span class="chip c-mem">—</span></td>
+      <td><span class="chip c-stor">—</span></td>
+      <td style="font-size:.75rem">Physical CPU cores reserved per ESXi host for datapath — <strong>counted separately as pCPU</strong>, not part of the vCPU total</td>
+    </tr>`;
+  }
+
+  if(vcfEn.sup){
+    const sS=v('vcf-sup-size').value, sN=parseInt(v('vcf-sup-n').value)||1;
+    const sD=VCF_SUP[sS], tot=sN*3;
+    addRow('w', row('w','Supervisor Control Plane',{sm:'Small',md:'Medium'}[sS]+` (${sN} cluster × 3 nodes)`,tot,
+      sD.cpu*tot,sD.mem*tot,sD.stor*tot,
+      '<span class="chip c-ha">HA</span> '+(legEn.tkgm?'<span class="chip c-rep">Replaces: TKGm</span> ':'')+sD.note), sD.cpu*tot,sD.mem*tot,sD.stor*tot);
+  }
+  if(vcfEn.vks){
+    const wS=v('vcf-vks-size').value, cls=parseInt(v('vcf-vks-cls').value)||1, wk=parseInt(v('vcf-vks-wk').value)||1;
+    const wD=VCF_VKS[wS], tot=cls*wk;
+    addRow('w', row('w','VKS Worker Nodes',{sm:'Small',std:'Standard',lg:'Large',xl:'X-Large'}[wS],tot,wD.cpu*tot,wD.mem*tot,wD.stor*tot,
+      `${cls} cluster(s) × ${wk} workers`+(legEn.tkgm?' <span class="chip c-rep">Replaces: TKGm Workers</span>':'')), wD.cpu*tot,wD.mem*tot,wD.stor*tot);
+  }
+
+  if(legEn.vcd){
+    const vcdSz=v('leg-vcd-size').value, vd=VCD[vcdSz];
+    const vcdCpu=vd.cellCpu*vd.cells+vd.appCpu*vd.appCells;
+    const vcdMem=vd.cellMem*vd.cells+vd.appMem*vd.appCells;
+    const vcdStor=vd.disk*(vd.cells+vd.appCells);
+    addRow('m', row('m','VMware Cloud Director',vd.label,vd.cells+vd.appCells,vcdCpu,vcdMem,vcdStor,
+      '<span class="chip c-ha">HA</span> VNF orchestration control plane'), vcdCpu,vcdMem,vcdStor);
+  }
+  if(legEn.vnf){
+    const vnfN=parseInt(v('leg-vnf-n').value)||0;
+    if(vnfN>0){
+      const vc=parseInt(v('leg-vnf-cpu').value)||0, vm=parseInt(v('leg-vnf-mem').value)||0, vs=parseInt(v('leg-vnf-stor').value)||0;
+      addRow('w', row('w','VNF Workload VMs',`Custom (${vc} vCPU/VM)`,vnfN,vc*vnfN,vm*vnfN,vs*vnfN,`${vnfN} VM(s) managed by vCD`), vc*vnfN,vm*vnfN,vs*vnfN);
+    }
+  }
+  if(legEn.tcp){
+    const mgrSz=v('leg-tcamgr-size').value, mgr=TCA_MGR[mgrSz];
+    addRow('m', row('m','Telco Cloud Automation Manager',mgr.label,1,mgr.cpu,mgr.mem,mgr.stor,'CNF orchestration'), mgr.cpu,mgr.mem,mgr.stor);
+
+    const cpSz=v('leg-tcacp-size').value, cpN=parseInt(v('leg-tcacp-n').value)||1, cp=TCA_CP[cpSz];
+    addRow('m', row('m','Telco Cloud Automation Control Plane',`${cp.label} × ${cpN}`,cpN,cp.cpu*cpN,cp.mem*cpN,cp.stor*cpN,'Per NFVI/VIM site'), cp.cpu*cpN,cp.mem*cpN,cp.stor*cpN);
+  }
+
+  if(aviEn.ctrl){
+    const mode=v('avi-ctrl-mode').value;
+    v('avi-ctrl-flavor-wrap').style.display=mode==='demo'?'none':'';
+    if(mode==='demo'){
+      const d=AVI_CTRL.demo;
+      addRow('w', row('w','Avi Controller','Demo/Eval (Single Node)',1,d.cpu,d.mem,d.stor,d.note), d.cpu,d.mem,d.stor);
+    } else {
+      const fl=v('avi-ctrl-flavor').value, d=AVI_CTRL[fl], nodes=3;
+      addRow('w', row('w','Avi Controller',{small:'Small',large:'Large',xlarge:'X-Large'}[fl]+' (3-Node HA)',nodes,
+        d.cpu*nodes,d.mem*nodes,d.stor*nodes,'<span class="chip c-ha">HA</span> '+d.note), d.cpu*nodes,d.mem*nodes,d.stor*nodes);
+    }
+  }
+  if(aviEn.se){
+    const cnt=parseInt(v('avi-se-count').value)||0;
+    if(cnt>0){
+      const cpu=parseInt(v('avi-se-cpu').value)||0, mem=parseInt(v('avi-se-mem').value)||0, stor=parseInt(v('avi-se-disk').value)||0;
+      addRow('w', row('w','Avi Service Engines',`${cpu} vCPU / SE`,cnt,cpu*cnt,mem*cnt,stor*cnt,
+        `${cnt} SE(s) &middot; vSphere: cores = vCPUs assigned to SE VM`), cpu*cnt,mem*cnt,stor*cnt);
+    }
+  }
+
+  // Custom components — routed to their chosen domain
+  const activeCust=customs.filter(c=>c&&c.count>0&&c.name);
+  activeCust.forEach(c=>{
+    const cv=c.cpu*c.count, cm=c.mem*c.count, cs=c.stor*c.count;
+    const dom=c.domain==='m'?'m':'w';
+    addRow(dom, row(dom,c.name,'Custom',c.count,cv,cm,cs,c.note||'','cust'), cv,cm,cs);
+  });
+
+  // ── Assemble results table ──
+  let html='';
+  html += sec('🛡️ Management Domain');
+  html += mgmtHtml;
+  html += domSubtotal('Management Domain Subtotal', mCPU,mMEM,mSTOR);
+  html += sec('⚙️ Workload Domain');
+  html += wkldHtml;
+  html += domSubtotal('Workload Domain Subtotal', wCPU,wMEM,wSTOR);
+  const tCPU=mCPU+wCPU, tMEM=mMEM+wMEM, tSTOR=mSTOR+wSTOR;
+  html += totRow(tCPU,tMEM,tSTOR);
+
+  v('rtbody').innerHTML=html;
+  v('tot-cpu').textContent=fmt(tCPU);
+  v('tot-mem').textContent=fmtS(tMEM);
+  v('tot-stor').textContent=fmtS(tSTOR);
+  v('tot-pcpu').textContent=fmt(edpTotal);
+  v('dom-m-cpu').textContent=fmt(mCPU)+' vCPU';
+  v('dom-m-mem').textContent=fmtS(mMEM);
+  v('dom-m-stor').textContent=fmtS(mSTOR);
+  v('dom-w-cpu').textContent=fmt(wCPU)+' vCPU';
+  v('dom-w-mem').textContent=fmtS(wMEM);
+  v('dom-w-stor').textContent=fmtS(wSTOR);
+
+  // ── Legacy vs VCF comparison (domain tagged) ─────────────────
+  const cmpRows=[];
+  function cRow(domain,name,lc,lm,ls,vc,vm,vs){cmpRows.push({domain,name,lc,lm,ls,vc,vm,vs});}
+
+  // vCenter
+  if(vcfEn.vc){
+    const n=parseInt(v('leg-vc-n').value)||1;
+    const ld=getLegVC(), vd=VCF_VC[v('vcf-vc-size').value];
+    cRow('w','vCenter (Server → 9.1)', legEn.vcenter?ld.cpu*n:0, legEn.vcenter?ld.mem*n:0, legEn.vcenter?ld.stor*n:0, vd.cpu,vd.mem,vd.stor);
+  }
+
+  if(vcfEn.sddc)  cRow('m','SDDC Manager (new)',          0,0,0, SDDC.cpu,SDDC.mem,SDDC.stor);
+  if(vcfEn.svcrt) cRow('m','VCF Services Runtime (new)',  0,0,0, SVC_RT.cpu,SVC_RT.mem,SVC_RT.stor);
+  if(vcfEn.lic)   cRow('m','VCF License Server (new)',    0,0,0, LIC.cpu,LIC.mem,LIC.stor);
+
+  // NSX Manager
+  if(vcfEn.nsxmgr){
+    const lHa=parseInt(v('leg-nsx-ha').value)||1, vHa=parseInt(v('vcf-nsx-ha').value)||1;
+    const ld=getLegNsx();
+    if(legEn.nsx) cRow('w','NSX Manager', ld.cpu*lHa,ld.mem*lHa,ld.stor*lHa, NSX_MD.cpu*vHa,NSX_MD.mem*vHa,NSX_MD.stor*vHa);
+    else           cRow('w','NSX Manager (new)', 0,0,0, NSX_MD.cpu*vHa,NSX_MD.mem*vHa,NSX_MD.stor*vHa);
+  }
+
+  // NSX Edge
+  {
+    const eN=parseInt(v('vcf-edge-n').value)||0;
+    if(vcfEn.edge && eN>0){
+      const eD=VCF_EDGE[v('vcf-edge-size').value];
+      const lN=parseInt(v('leg-nsxedge-n').value)||0;
+      const led=getLegNsxEdge();
+      if(legEn.nsxedge && lN>0) cRow('w','NSX Edge Nodes', led.cpu*lN,led.mem*lN,led.stor*lN, eD.cpu*eN,eD.mem*eN,eD.stor*eN);
+      else                       cRow('w','NSX Edge Nodes (new)', 0,0,0, eD.cpu*eN,eD.mem*eN,eD.stor*eN);
+    }
+  }
+
+  // Aria Operations
+  if(vcfEn.ops){
+    const ld=getLegAriaOps(), lHa=parseInt(v('leg-ariaops-ha').value)||1;
+    const lTot=legEn.ariaops?[ld.cpu*lHa,ld.mem*lHa,ld.stor*lHa]:[0,0,0];
+    cRow('m','Aria Ops → VCF Ops Manager (×3 HA)',lTot[0],lTot[1],lTot[2], OPS_MG.cpu*3,OPS_MG.mem*3,OPS_MG.stor*3);
+    cRow('m','VCF Operations Collector (new)',0,0,0, OPS_CL.cpu,OPS_CL.mem,OPS_CL.stor);
+  }
+
+  // Aria Log
+  if(vcfEn.log){
+    const ld=getLegAriaLog();
+    cRow('m','Aria Log → VCF Log Management',
+      legEn.arialog?ld.cpu:0, legEn.arialog?ld.mem:0, legEn.arialog?ld.stor:0,
+      LOG_MG.cpu,LOG_MG.mem,LOG_MG.stor);
+  }
+
+  // Aria Automation
+  if(vcfEn.aut){
+    const ld=getLegAriaAut(), aD=VCF_AUT[v('vcf-aut-size').value];
+    cRow('m','Aria Automation → VCF Automation',
+      legEn.ariaaut?ld.cpu:0, legEn.ariaaut?ld.mem:0, legEn.ariaaut?ld.stor:0,
+      aD.cpu,aD.mem,aD.stor);
+  }
+
+  // TKGm → Supervisor
+  if(vcfEn.sup){
+    const sS=v('vcf-sup-size').value, sN=parseInt(v('vcf-sup-n').value)||1;
+    const sD=VCF_SUP[sS], tot=sN*3;
+    let legCP;
+    if(legMode==='custom'&&legEn.tkgm){
+      const cpNodes=v('leg-tkgm-size').value==='prod'?3:1;
+      legCP=[+v('cleg-tkgm-cp-cpu').value*cpNodes*sN, +v('cleg-tkgm-cp-mem').value*cpNodes*sN, +v('cleg-tkgm-cp-stor').value*cpNodes*sN];
+    } else {
+      legCP=legEn.tkgm?[4*3*sN,8*3*sN,80*3*sN]:[0,0,0];
+    }
+    cRow('w','TKGm Mgmt → Supervisor CP',legCP[0],legCP[1],legCP[2], sD.cpu*tot,sD.mem*tot,sD.stor*tot);
+  }
+
+  // TKGm → VKS Workers
+  if(vcfEn.vks){
+    const wS=v('vcf-vks-size').value, cls=parseInt(v('vcf-vks-cls').value)||1, wk=parseInt(v('vcf-vks-wk').value)||1;
+    const wD=VCF_VKS[wS], tot=cls*wk;
+    let legW;
+    if(legMode==='custom'&&legEn.tkgm){
+      legW=[+v('cleg-tkgm-wk-cpu').value*tot, +v('cleg-tkgm-wk-mem').value*tot, +v('cleg-tkgm-wk-stor').value*tot];
+    } else {
+      legW=legEn.tkgm?[wD.cpu*tot,wD.mem*tot,wD.stor*tot]:[0,0,0];
+    }
+    cRow('w','TKGm Workers → VKS Workers',legW[0],legW[1],legW[2], wD.cpu*tot,wD.mem*tot,wD.stor*tot);
+  }
+
+  // VMware Cloud Director (VNF orchestration appliance) — lift-and-shift, no VCF-native replacement
+  if(legEn.vcd){
+    const vcdSz=v('leg-vcd-size').value, vd=VCD[vcdSz];
+    const vcdCpu=vd.cellCpu*vd.cells+vd.appCpu*vd.appCells;
+    const vcdMem=vd.cellMem*vd.cells+vd.appMem*vd.appCells;
+    const vcdStor=vd.disk*(vd.cells+vd.appCells);
+    cRow('m','VMware Cloud Director (lift-and-shift)', vcdCpu,vcdMem,vcdStor, vcdCpu,vcdMem,vcdStor);
+  }
+
+  // VNF Workload VMs — remain in Workload Domain (managed by vCD, but the VMs themselves run there)
+  if(legEn.vnf){
+    const vnfN=parseInt(v('leg-vnf-n').value)||0;
+    if(vnfN>0){
+      const vc=parseInt(v('leg-vnf-cpu').value)||0, vm=parseInt(v('leg-vnf-mem').value)||0, vs=parseInt(v('leg-vnf-stor').value)||0;
+      cRow('w','VNF Workload VMs (lift-and-shift)', vc*vnfN,vm*vnfN,vs*vnfN, vc*vnfN,vm*vnfN,vs*vnfN);
+    }
+  }
+
+  // VMware Telco Cloud Platform (CNF orchestration) — lift-and-shift, no VCF-native replacement
+  if(legEn.tcp){
+    const mgrSz=v('leg-tcamgr-size').value, mgr=TCA_MGR[mgrSz];
+    cRow('m','Telco Cloud Automation Manager (lift-and-shift)', mgr.cpu,mgr.mem,mgr.stor, mgr.cpu,mgr.mem,mgr.stor);
+
+    const cpSz=v('leg-tcacp-size').value, cpN=parseInt(v('leg-tcacp-n').value)||1, cp=TCA_CP[cpSz];
+    cRow('m','Telco Cloud Automation Control Plane (lift-and-shift)', cp.cpu*cpN,cp.mem*cpN,cp.stor*cpN, cp.cpu*cpN,cp.mem*cpN,cp.stor*cpN);
+  }
+
+  // Build comparison table, grouped by domain
+  const sign=(n)=>n>0?`+${fmt(n)}`:n<0?`${fmt(n)}`:'0';
+  const signS=(n)=>n>0?`+${fmtS(n)}`:n<0?`-${fmtS(Math.abs(n))}`:'0';
+  const dcls=(n)=>n>0?'up':n<0?'dn':'neu';
+  const dtag=(d)=>d==='m'?'<span class="domain-tag mgmt">MGMT</span>':'<span class="domain-tag wkld">WKLD</span>';
+
+  function buildCmpBlock(domain,label){
+    let sub={c:0,m:0,s:0}, sVcf={c:0,m:0,s:0}, out='';
+    cmpRows.filter(r=>r.domain===domain).forEach(r=>{
+      const dc=r.vc-r.lc, dm=r.vm-r.lm, ds=r.vs-r.ls;
+      sub.c+=r.lc; sub.m+=r.lm; sub.s+=r.ls;
+      sVcf.c+=r.vc; sVcf.m+=r.vm; sVcf.s+=r.vs;
+      out+=`<tr class="${dc>0?'over':dc<0?'save':''}">
+        <td><strong>${r.name}</strong></td>
+        <td>${dtag(domain)}</td>
+        <td>${r.lc?fmt(r.lc):'—'}</td><td>${fmt(r.vc)}</td><td class="${dcls(dc)}">${sign(dc)}</td>
+        <td>${r.lm?fmt(r.lm)+' GB':'—'}</td><td>${fmt(r.vm)} GB</td><td class="${dcls(dm)}">${sign(dm)} GB</td>
+        <td>${r.ls?fmtS(r.ls):'—'}</td><td>${fmtS(r.vs)}</td><td class="${dcls(ds)}">${signS(ds)}</td>
+      </tr>`;
+    });
+    const dC2=sVcf.c-sub.c, dM2=sVcf.m-sub.m, dS2=sVcf.s-sub.s;
+    out+=`<tr class="sec"><td colspan="2"><strong>${label} Subtotal</strong></td>
+      <td>${fmt(sub.c)}</td><td>${fmt(sVcf.c)}</td><td class="${dcls(dC2)}">${sign(dC2)}</td>
+      <td>${fmt(sub.m)} GB</td><td>${fmt(sVcf.m)} GB</td><td class="${dcls(dM2)}">${sign(dM2)} GB</td>
+      <td>${fmtS(sub.s)}</td><td>${fmtS(sVcf.s)}</td><td class="${dcls(dS2)}">${signS(dS2)}</td>
+    </tr>`;
+    return {html:out, tot:sub, vcf:sVcf};
+  }
+
+  const mBlock=buildCmpBlock('m','Management Domain');
+  const wBlock=buildCmpBlock('w','Workload Domain');
+  let compHtml = mBlock.html + wBlock.html;
+
+  const legTot={c:mBlock.tot.c+wBlock.tot.c, m:mBlock.tot.m+wBlock.tot.m, s:mBlock.tot.s+wBlock.tot.s};
+  const vcfMgmt={c:mBlock.vcf.c+wBlock.vcf.c, m:mBlock.vcf.m+wBlock.vcf.m, s:mBlock.vcf.s+wBlock.vcf.s};
+  const dC=vcfMgmt.c-legTot.c, dM=vcfMgmt.m-legTot.m, dS=vcfMgmt.s-legTot.s;
+  const signT=(n)=>n>0?`+${fmt(n)}`:fmt(n);
+  const signST=(n)=>n>0?`+${fmtS(n)}`:n<0?`-${fmtS(Math.abs(n))}`:'0';
+  compHtml+=`<tr class="tot-row">
+    <td colspan="2"><strong>TOTAL (MANAGEMENT + WORKLOAD)</strong></td>
+    <td>${fmt(legTot.c)}</td><td>${fmt(vcfMgmt.c)}</td><td>${signT(dC)}</td>
+    <td>${fmt(legTot.m)} GB</td><td>${fmt(vcfMgmt.m)} GB</td><td>${signT(dM)} GB</td>
+    <td>${fmtS(legTot.s)}</td><td>${fmtS(vcfMgmt.s)}</td><td>${signST(dS)}</td>
+  </tr>`;
+  v('comp-tbody').innerHTML=compHtml;
+
+  // Tax cards (per domain)
+  function setTax(idPrefix,delta,legV,vcfV,unit){
+    const card=v(idPrefix+'-card');
+    card.className='tax-card '+(delta>0?'tax-pos':delta<0?'tax-neg':'tax-neu');
+    const absD=Math.abs(delta);
+    const fmt2=(n)=>unit==='stor'?fmtS(n):unit==='mem'?fmt(n)+' GB':fmt(n)+' vCPU';
+    v(idPrefix).textContent=(delta>0?'+':delta<0?'-':'')+fmt2(absD);
+    v(idPrefix+'-leg').textContent='Legacy: '+(legV===0?'none':fmt2(legV));
+    v(idPrefix+'-vcf').textContent='VCF 9.1: '+fmt2(vcfV);
+  }
+  const dCm=mBlock.vcf.c-mBlock.tot.c, dMm=mBlock.vcf.m-mBlock.tot.m, dSm=mBlock.vcf.s-mBlock.tot.s;
+  const dCw=wBlock.vcf.c-wBlock.tot.c, dMw=wBlock.vcf.m-wBlock.tot.m, dSw=wBlock.vcf.s-wBlock.tot.s;
+  setTax('tax-cpu-m',  dCm,mBlock.tot.c,mBlock.vcf.c,'cpu');
+  setTax('tax-mem-m',  dMm,mBlock.tot.m,mBlock.vcf.m,'mem');
+  setTax('tax-stor-m', dSm,mBlock.tot.s,mBlock.vcf.s,'stor');
+  setTax('tax-cpu-w',  dCw,wBlock.tot.c,wBlock.vcf.c,'cpu');
+  setTax('tax-mem-w',  dMw,wBlock.tot.m,wBlock.vcf.m,'mem');
+  setTax('tax-stor-w', dSw,wBlock.tot.s,wBlock.vcf.s,'stor');
+
+  // EDP Dedicated pCPU — tracked separately from the vCPU pool (physical cores, not virtual).
+  // Lift-and-shift: same physical host reservation carries forward unchanged into VCF 9.1, so delta is always 0.
+  v('tax-pcpu-card').className='tax-card tax-neu';
+  v('tax-pcpu').textContent=fmt(edpTotal)+' pCPU';
+  v('tax-pcpu-leg').textContent='Legacy: '+(edpTotal?fmt(edpTotal)+' pCPU':'none');
+  v('tax-pcpu-vcf').textContent='VCF 9.1: '+(edpTotal?fmt(edpTotal)+' pCPU':'none');
+
+  // Resource Tax — ESXi hosts required to absorb the Management Domain footprint
+  const taxCores=parseFloat(v('esxi-tax-cores').value)||24;
+  const taxRam=parseFloat(v('esxi-tax-ram').value)||512;
+  const taxOc=parseFloat(v('esxi-tax-overcommit').value)||1;
+  const hostsForCpu=Math.ceil(mCPU/(taxCores*taxOc));
+  const hostsForMem=Math.ceil(mMEM/taxRam);
+  const hostsRequired=Math.max(hostsForCpu,hostsForMem,1);
+  const configuredHosts=parseInt(v('leg-esxi-n').value)||0;
+  v('tax-hosts-card').className='tax-card '+(hostsRequired>configuredHosts?'tax-pos':hostsRequired<configuredHosts?'tax-neg':'tax-neu');
+  v('tax-hosts').textContent=hostsRequired+' host'+(hostsRequired!==1?'s':'');
+  v('tax-hosts-leg').textContent='Configured: '+configuredHosts+' host'+(configuredHosts!==1?'s':'');
+  v('tax-hosts-vcf').textContent='Bound by: '+(hostsForCpu>=hostsForMem?'vCPU':'Memory')+` (${taxCores}c/${taxRam}GB, ${taxOc}:1)`;
+}
+
+// ── Custom components UI ─────────────────────────────────────
+function addCustom(){
+  const idx=custIdx++;
+  customs[idx]={name:`Custom Component #${idx+1}`,cpu:4,mem:16,stor:200,count:1,note:'',domain:'w'};
+  const d=document.createElement('div');
+  d.className='cmp on'; d.id=`cust-${idx}`; d.style.marginBottom='.75rem';
+  d.innerHTML=`
+    <div class="cmp-hdr">
+      <div class="cmp-name">Custom Component #${idx+1}</div>
+      <button class="btn btn-sec" style="padding:.2rem .6rem;font-size:.75rem" onclick="removeCustom(${idx})">Remove</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.6rem">
+      <div class="fg"><label>Component Name</label>
+        <input type="text" class="fc" value="Custom Component #${idx+1}" onchange="updC(${idx},'name',this.value)">
+      </div>
+      <div class="fg"><label>Domain</label>
+        <select class="fc" onchange="updC(${idx},'domain',this.value)">
+          <option value="w" selected>Workload Domain</option>
+          <option value="m">Management Domain</option>
+        </select>
+      </div>
+      <div class="fg"><label>vCPU (per node)</label>
+        <input type="number" class="fc" value="4" min="0" oninput="updC(${idx},'cpu',+this.value)">
+      </div>
+      <div class="fg"><label>Memory GB (per node)</label>
+        <input type="number" class="fc" value="16" min="0" oninput="updC(${idx},'mem',+this.value)">
+      </div>
+      <div class="fg"><label>Storage GB (per node)</label>
+        <input type="number" class="fc" value="200" min="0" oninput="updC(${idx},'stor',+this.value)">
+      </div>
+      <div class="fg"><label>Number of Nodes</label>
+        <input type="number" class="fc" value="1" min="1" oninput="updC(${idx},'count',+this.value)">
+      </div>
+      <div class="fg"><label>Notes</label>
+        <input type="text" class="fc" placeholder="Optional" onchange="updC(${idx},'note',this.value)">
+      </div>
+    </div>`;
+  v('custom-list').appendChild(d);
+  calc();
+}
+function updC(idx,f,val){if(customs[idx]){customs[idx][f]=val;calc()}}
+function removeCustom(idx){
+  customs[idx]=null;
+  const el=v(`cust-${idx}`);
+  if(el) el.remove();
+  calc();
+}
+
+function copySum(){
+  const lines=[
+    'VMware → VCF 9.1 Migration Resource Summary',
+    '='.repeat(46),
+    `Total vCPU   : ${v('tot-cpu').textContent}`,
+    `Total Memory : ${v('tot-mem').textContent}`,
+    `Total Storage: ${v('tot-stor').textContent}`,
+    `EDP Dedicated pCPU (physical cores, separate from vCPU): ${v('tot-pcpu').textContent}`,
+    '',
+    'Management Domain Totals',
+    '-'.repeat(40),
+    `vCPU: ${v('dom-m-cpu').textContent}   Memory: ${v('dom-m-mem').textContent}   Storage: ${v('dom-m-stor').textContent}`,
+    '',
+    'Workload Domain Totals',
+    '-'.repeat(40),
+    `vCPU: ${v('dom-w-cpu').textContent}   Memory: ${v('dom-w-mem').textContent}   Storage: ${v('dom-w-stor').textContent}`,
+    '',
+    'Migration Tax — Management Domain',
+    '-'.repeat(40),
+    `vCPU Overhead   : ${v('tax-cpu-m').textContent}  (${v('tax-cpu-m-leg').textContent} → ${v('tax-cpu-m-vcf').textContent})`,
+    `Memory Overhead : ${v('tax-mem-m').textContent}  (${v('tax-mem-m-leg').textContent} → ${v('tax-mem-m-vcf').textContent})`,
+    `Storage Overhead: ${v('tax-stor-m').textContent}  (${v('tax-stor-m-leg').textContent} → ${v('tax-stor-m-vcf').textContent})`,
+    `Resource Tax — ESXi Hosts Required: ${v('tax-hosts').textContent}  (${v('tax-hosts-leg').textContent}, ${v('tax-hosts-vcf').textContent})`,
+    '',
+    'Migration Tax — Workload Domain',
+    '-'.repeat(40),
+    `vCPU Overhead   : ${v('tax-cpu-w').textContent}  (${v('tax-cpu-w-leg').textContent} → ${v('tax-cpu-w-vcf').textContent})`,
+    `Memory Overhead : ${v('tax-mem-w').textContent}  (${v('tax-mem-w-leg').textContent} → ${v('tax-mem-w-vcf').textContent})`,
+    `Storage Overhead: ${v('tax-stor-w').textContent}  (${v('tax-stor-w-leg').textContent} → ${v('tax-stor-w-vcf').textContent})`,
+    `EDP pCPU Overhead: ${v('tax-pcpu').textContent}  (${v('tax-pcpu-leg').textContent} → ${v('tax-pcpu-vcf').textContent})`,
+    '',
+    'ESXi Management Host Requirement: 24+ Cores, 512+ GB RAM per host (min 3–4 hosts)',
+    '',
+    'Generated by VCF 9.1 Resource Sizing Calculator'
+  ];
+  navigator.clipboard.writeText(lines.join('\n'))
+    .then(()=>alert('Summary copied to clipboard!'))
+    .catch(()=>alert('Copy failed — use Print/PDF instead.'));
+}
+
+// ── Init ─────────────────────────────────────────────────────
+calc();
+</script>
+</body>
+</html>
