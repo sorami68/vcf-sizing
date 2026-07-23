@@ -229,6 +229,198 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
     <div class="domain-hdr">🛡️ Management Domain — Current Environment (Legacy)</div>
     <div class="domain-body">
 
+    <div class="sec-ttl">vSphere Infrastructure</div>
+    <div class="grid-3">
+
+      <!-- vCenter (Management) -->
+      <div class="cmp on" id="c-mvcenter">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">vCenter Server</div><div class="cmp-ver">vCenter 8.0.x (u1/u2/u3)</div></div>
+          <label class="tog"><input type="checkbox" id="en-mvcenter" checked onchange="tog('mvcenter')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-mvcenter">
+          <div class="standard-only">
+            <div class="fg"><label>Deployment Size</label>
+              <select class="fc" id="leg-mvc-size" onchange="calc()">
+                <option value="tiny">Tiny — 2 vCPU · 14 GB · 579 GB &nbsp;(≤10 Hosts / 100 VMs)</option>
+                <option value="small" selected>Small — 4 vCPU · 21 GB · 694 GB &nbsp;(≤100 Hosts / 1,000 VMs)</option>
+                <option value="medium">Medium — 8 vCPU · 30 GB · 878 GB &nbsp;(≤400 Hosts / 4,000 VMs)</option>
+                <option value="large">Large — 16 vCPU · 37 GB · 1,148 GB (≤1,000 Hosts / 10,000 VMs)</option>
+                <option value="xlarge">X-Large — 24 vCPU · 56 GB · 1,261 GB (≤2,000 Hosts / 35,000 VMs)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per instance</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU</label><input type="number" class="fc" id="cleg-mvc-cpu" value="4" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-mvc-mem" value="21" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-mvc-stor" value="694" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Number of vCenter instances</label>
+            <div class="num-row">
+              <button onclick="adj('leg-mvc-n',-1)">−</button>
+              <input type="number" id="leg-mvc-n" value="1" min="1" max="20" onchange="calc()">
+              <button onclick="adj('leg-mvc-n',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ESXi (Management) -->
+      <div class="cmp on" id="c-mesxi">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">ESXi Hosts</div><div class="cmp-ver">ESXi 8.0.x (u1/u2/u3)</div></div>
+          <label class="tog"><input type="checkbox" id="en-mesxi" checked onchange="tog('mesxi')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-mesxi">
+          <div class="standard-only">
+            <div class="fg"><label>Host Profile</label>
+              <select class="fc" id="leg-mesxi-size" onchange="calc()">
+                <option value="min">Minimum — 2 Cores · 8 GB · 32 GB (bare minimum to boot)</option>
+                <option value="rec" selected>Recommended — 4+ Cores · 12+ GB · 128+ GB (standard prod)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per host</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU / Cores</label><input type="number" class="fc" id="cleg-mesxi-cpu" value="4" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-mesxi-mem" value="12" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-mesxi-stor" value="128" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Total ESXi host count</label>
+            <div class="num-row">
+              <button onclick="adj('leg-mesxi-n',-1)">−</button>
+              <input type="number" id="leg-mesxi-n" value="4" min="1" max="2000" onchange="calc()">
+              <button onclick="adj('leg-mesxi-n',1)">+</button>
+            </div>
+          </div>
+          <div style="font-size:.7rem;color:var(--gray);margin-top:.4rem">Dedicated Management Domain cluster hosts. Drives the <strong>Management Domain vSAN</strong> host sizing below. The <strong>Resource Tax — ESXi Hosts Required</strong> card in Step 2 remains driven by the Workload Domain's host profile/count.</div>
+        </div>
+      </div>
+
+    </div><!-- /grid vSphere (Management) -->
+
+    <div class="sec-ttl" style="margin-top:1rem">NSX Manager &amp; NSX Edge</div>
+    <div class="grid-3">
+
+      <!-- NSX Manager (Management) -->
+      <div class="cmp on" id="c-mnsx">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">NSX Manager</div><div class="cmp-ver">NSX 4.1.x &amp; 4.2.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-mnsx" checked onchange="tog('mnsx')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-mnsx">
+          <div class="standard-only">
+            <div class="fg"><label>Deployment Size (per node)</label>
+              <select class="fc" id="leg-mnsx-size" onchange="calc()">
+                <option value="sm">Small — 4 vCPU · 16 GB · 300 GB (PoC / Labs only)</option>
+                <option value="md" selected>Medium — 6 vCPU · 24 GB · 300 GB (Prod ≤128 hosts)</option>
+                <option value="lg">Large — 12 vCPU · 48 GB · 300 GB (Large Prod >128 hosts)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per node</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU</label><input type="number" class="fc" id="cleg-mnsx-cpu" value="6" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-mnsx-mem" value="24" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-mnsx-stor" value="300" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Deployment Mode</label>
+            <select class="fc" id="leg-mnsx-ha" onchange="calc()">
+              <option value="1">Single Node (non-HA)</option>
+              <option value="3" selected>3-Node Cluster (HA)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- NSX Edge Nodes (Management) -->
+      <div class="cmp" id="c-mnsxedge">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">NSX Edge Nodes</div><div class="cmp-ver">NSX 4.1.x &amp; 4.2.x — N-S Routing &amp; LB</div></div>
+          <label class="tog"><input type="checkbox" id="en-mnsxedge" onchange="tog('mnsxedge')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-mnsxedge" class="disabled-block">
+          <div class="standard-only">
+            <div class="fg"><label>Edge Node Size</label>
+              <select class="fc" id="leg-mnsxedge-size" onchange="calc()">
+                <option value="sm">Small — 4 vCPU · 8 GB · 200 GB (PoC only)</option>
+                <option value="md" selected>Medium — 4 vCPU · 16 GB · 200 GB (Prod, limited throughput)</option>
+                <option value="lg">Large — 8 vCPU · 32 GB · 200 GB (Prod)</option>
+                <option value="xl">X-Large — 16 vCPU · 64 GB · 200 GB (High throughput / LB)</option>
+              </select>
+            </div>
+          </div>
+          <div class="custom-only" style="display:none">
+            <span class="cust-badge">Custom — per node</span>
+            <div class="custom-row">
+              <div class="fg"><label>vCPU</label><input type="number" class="fc" id="cleg-mnsxedge-cpu" value="8" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Memory (GB)</label><input type="number" class="fc" id="cleg-mnsxedge-mem" value="32" min="0" oninput="calc()"></div>
+              <div class="fg"><label>Storage (GB)</label><input type="number" class="fc" id="cleg-mnsxedge-stor" value="200" min="0" oninput="calc()"></div>
+            </div>
+          </div>
+          <div class="fg"><label>Number of Edge Nodes</label>
+            <div class="num-row">
+              <button onclick="adj('leg-mnsxedge-n',-1)">−</button>
+              <input type="number" id="leg-mnsxedge-n" value="0" min="0" max="20" onchange="calc()">
+              <button onclick="adj('leg-mnsxedge-n',1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /grid NSX (Management) -->
+
+    <div class="sec-ttl" style="margin-top:1rem">vSAN Storage</div>
+    <div class="grid-3">
+
+      <!-- vSAN (Management) -->
+      <div class="cmp" id="c-mvsan">
+        <div class="cmp-hdr">
+          <div><div class="cmp-name">vSAN</div><div class="cmp-ver">vSAN 8.0.x</div></div>
+          <label class="tog"><input type="checkbox" id="en-mvsan" onchange="tog('mvsan')"><span class="tslide"></span></label>
+        </div>
+        <div id="b-mvsan" class="disabled-block">
+          <div class="fg"><label>Raw usable capacity (TB)</label>
+            <input type="number" class="fc" id="leg-mvsan-tb" value="20" min="1" onchange="calc()">
+          </div>
+          <div class="fg"><label>Protection Policy</label>
+            <select class="fc" id="leg-mvsan-ftt" onchange="calc()">
+              <option value="2">RAID-1 FTT=1 — ×2.0 overhead</option>
+              <option value="1.33" selected>RAID-5 FTT=1 (Erasure) — ×1.33 overhead</option>
+              <option value="1.5">RAID-6 FTT=2 — ×1.5 overhead</option>
+              <option value="3">RAID-1 FTT=2 — ×3.0 overhead</option>
+            </select>
+          </div>
+          <div id="vsan-mraw-note" style="font-size:.75rem;color:var(--gray);margin-top:.35rem"></div>
+
+          <div class="fg" style="border-top:1px solid var(--border);padding-top:.5rem;margin-top:.5rem"><label>vSAN Architecture (Host CPU/Memory Sizing)</label>
+            <select class="fc" id="leg-mvsan-arch" onchange="calc()">
+              <option value="osa" selected>vSAN OSA (Original Storage Architecture)</option>
+              <option value="esa">vSAN ESA (Express Storage Architecture)</option>
+            </select>
+          </div>
+          <div class="fg"><label>Physical CPU Cores per Host</label>
+            <input type="number" class="fc" id="leg-mvsan-cores" value="32" min="1" oninput="calc()">
+          </div>
+          <div id="vsan-mosa-fields">
+            <div class="custom-row" style="grid-template-columns:1fr 1fr">
+              <div class="fg"><label>Disk Groups / Host</label><input type="number" class="fc" id="leg-mvsan-dg" value="2" min="1" max="5" oninput="calc()"></div>
+              <div class="fg"><label>Capacity Devices / Disk Group</label><input type="number" class="fc" id="leg-mvsan-cdpg" value="5" min="1" max="7" oninput="calc()"></div>
+            </div>
+          </div>
+          <div id="vsan-mhost-note" style="font-size:.72rem;color:var(--blue);margin-top:.4rem"></div>
+        </div>
+      </div>
+
+    </div><!-- /grid vSAN (Management) -->
+
     <div class="sec-ttl">Management &amp; Operations</div>
     <div class="grid-3">
 
@@ -1070,6 +1262,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(
 
     <div id="vsan-warn" style="display:none" class="warn"></div>
 
+    <div id="vsan-mgmt-warn" style="display:none" class="warn"></div>
+
     <div style="overflow-x:auto">
       <table class="rtbl" id="rtbl">
         <thead>
@@ -1333,7 +1527,7 @@ const OPS_CL = {cpu:4,  mem:16, stor:150,  note:'Metric collection'};
 const LOG_MG = {cpu:8,  mem:16, stor:500,  note:'Replaces Aria Ops for Logs'};
 
 // ── State ────────────────────────────────────────────────────
-const legEn = {vcenter:true,esxi:true,vsan:false,nsx:true,nsxhost:true,nsxedge:true,tkgm:false,ariaops:false,ariaaut:false,arialog:false,vcd:false,tcp:false,vnf:false};
+const legEn = {vcenter:true,esxi:true,vsan:false,nsx:true,nsxhost:true,nsxedge:true,tkgm:false,ariaops:false,ariaaut:false,arialog:false,vcd:false,tcp:false,vnf:false,mvcenter:true,mesxi:true,mnsx:true,mnsxedge:false,mvsan:false};
 const vcfEn = {vc:true,nsxmgr:true,edge:true,sddc:true,svcrt:true,lic:true,ops:false,log:false,aut:false,sup:false,vks:false};
 const aviEn = {ctrl:false,se:false};
 let customs = [];
@@ -1450,6 +1644,18 @@ function syncCustomFromStandard(){
   const nsxEdgeD=LEG_NSXEDGE[v('leg-nsxedge-size').value];
   v('cleg-nsxedge-cpu').value=nsxEdgeD.cpu; v('cleg-nsxedge-mem').value=nsxEdgeD.mem; v('cleg-nsxedge-stor').value=nsxEdgeD.stor;
 
+  const mvcD=LEG_VC[v('leg-mvc-size').value];
+  v('cleg-mvc-cpu').value=mvcD.cpu; v('cleg-mvc-mem').value=mvcD.mem; v('cleg-mvc-stor').value=mvcD.stor;
+
+  const mesxiD=LEG_ESXI[v('leg-mesxi-size').value];
+  v('cleg-mesxi-cpu').value=mesxiD.cpu; v('cleg-mesxi-mem').value=mesxiD.mem; v('cleg-mesxi-stor').value=mesxiD.stor;
+
+  const mnsxD=LEG_NSX[v('leg-mnsx-size').value];
+  v('cleg-mnsx-cpu').value=mnsxD.cpu; v('cleg-mnsx-mem').value=mnsxD.mem; v('cleg-mnsx-stor').value=mnsxD.stor;
+
+  const mnsxEdgeD=LEG_NSXEDGE[v('leg-mnsxedge-size').value];
+  v('cleg-mnsxedge-cpu').value=mnsxEdgeD.cpu; v('cleg-mnsxedge-mem').value=mnsxEdgeD.mem; v('cleg-mnsxedge-stor').value=mnsxEdgeD.stor;
+
   const ariaOpsD=LEG_ARIAOPS[v('leg-ariaops-size').value];
   v('cleg-ariaops-cpu').value=ariaOpsD.cpu; v('cleg-ariaops-mem').value=ariaOpsD.mem; v('cleg-ariaops-stor').value=ariaOpsD.stor;
 
@@ -1469,6 +1675,18 @@ function getLegNsx(){
 function getLegNsxEdge(){
   if(legMode==='custom') return {cpu:+v('cleg-nsxedge-cpu').value||0, mem:+v('cleg-nsxedge-mem').value||0, stor:+v('cleg-nsxedge-stor').value||0};
   return LEG_NSXEDGE[v('leg-nsxedge-size').value];
+}
+function getLegMVC(){
+  if(legMode==='custom') return {cpu:+v('cleg-mvc-cpu').value||0, mem:+v('cleg-mvc-mem').value||0, stor:+v('cleg-mvc-stor').value||0};
+  return LEG_VC[v('leg-mvc-size').value];
+}
+function getLegMNsx(){
+  if(legMode==='custom') return {cpu:+v('cleg-mnsx-cpu').value||0, mem:+v('cleg-mnsx-mem').value||0, stor:+v('cleg-mnsx-stor').value||0};
+  return LEG_NSX[v('leg-mnsx-size').value];
+}
+function getLegMNsxEdge(){
+  if(legMode==='custom') return {cpu:+v('cleg-mnsxedge-cpu').value||0, mem:+v('cleg-mnsxedge-mem').value||0, stor:+v('cleg-mnsxedge-stor').value||0};
+  return LEG_NSXEDGE[v('leg-mnsxedge-size').value];
 }
 function getLegAriaOps(){
   if(legMode==='custom') return {cpu:+v('cleg-ariaops-cpu').value||0, mem:+v('cleg-ariaops-mem').value||0, stor:+v('cleg-ariaops-stor').value||0};
@@ -1558,6 +1776,38 @@ function calc(){
     v('vsan-warn').style.display='none';
   }
 
+  // vSAN (Management) note + host CPU/Memory sizing (OSA vs ESA)
+  if(legEn.mvsan){
+    const raw=parseFloat(v('leg-mvsan-tb').value)||0;
+    const ftt=parseFloat(v('leg-mvsan-ftt').value)||1.33;
+    const needed=(raw*ftt*1024).toFixed(0);
+    v('vsan-mraw-note').textContent=`Raw needed with overhead: ~${fmtS(+needed)}`;
+
+    const vArch=v('leg-mvsan-arch').value;
+    v('vsan-mosa-fields').style.display=vArch==='osa'?'':'none';
+    const vCores=parseInt(v('leg-mvsan-cores').value)||0;
+    const vHostN=parseInt(v('leg-mesxi-n').value)||0;
+
+    let vMemPerHost, vReserveCores=0, vHostNote;
+    if(vArch==='esa'){
+      vMemPerHost=128;
+      const okCores=vCores>=16;
+      vHostNote=`<strong>vSAN ESA minimum:</strong> 128 GB memory/host &middot; 16+ CPU cores/host (single-tier NVMe, no disk-group scaling). Entered ${vCores} core(s)/host ${okCores?'meets the minimum.':'<strong style="color:var(--red)">is below the 16-core minimum.</strong>'}`;
+    } else {
+      const vDg=parseInt(v('leg-mvsan-dg').value)||1;
+      const vCdpg=parseInt(v('leg-mvsan-cdpg').value)||1;
+      vMemPerHost=Math.max(32,Math.round(8+vDg*2+vDg*vCdpg*0.4));
+      vReserveCores=Math.max(2,Math.ceil(vCores*0.10));
+      vHostNote=`<strong>vSAN OSA estimate:</strong> ~${vMemPerHost} GB memory/host for ${vDg} disk group(s) &times; ${vCdpg} capacity device(s) (32 GB documented minimum for 5 DG &times; 7 devices). Reserve ~10% CPU (min 2 cores) for vSAN storage services — ${vReserveCores} of ${vCores} core(s)/host.`;
+    }
+    v('vsan-mhost-note').innerHTML=vHostNote;
+
+    v('vsan-mgmt-warn').style.display='block';
+    v('vsan-mgmt-warn').innerHTML=`<strong>Management Domain vSAN Note:</strong> Your current Management Domain vSAN raw usable capacity of <strong>${raw} TB</strong> with the selected policy requires approximately <strong>${fmtS(+needed)}</strong> of physical raw capacity. In VCF 9.1, vSAN ESA (Express Storage Architecture) replaces the traditional vSAN OSA. ESA requires NVMe/SSD-only hosts. Validate storage compatibility before migration.<br><br>${vHostNote} Across <strong>${vHostN}</strong> host(s) in the Management Domain vSAN cluster: <strong>${fmt(vMemPerHost*vHostN)} GB</strong> total host memory required${vReserveCores?` &middot; <strong>${fmt(vReserveCores*vHostN)}</strong> total CPU cores to reserve`:''}. These are physical host sizing figures — separate from the vCPU/Memory management-plane totals below.`;
+  } else {
+    v('vsan-mgmt-warn').style.display='none';
+  }
+
   // EDP Dedicated lcores (NSX Host Transport Nodes)
   const edpOn=legEn.nsxhost && v('en-edp').checked;
   const edpLcores=parseInt(v('edp-lcores').value)||0;
@@ -1600,6 +1850,26 @@ function calc(){
     const aS=v('vcf-aut-size').value, aD=VCF_AUT[aS];
     addRow('m', row('m','VCF Automation',aS==='sm'?'Small (1-Node)':'Medium (3-Node HA)',aD.nodes,aD.cpu,aD.mem,aD.stor,
       (aD.nodes>1?'<span class="chip c-ha">HA</span> ':'')+'<span class="chip c-rep">Replaces: Aria Automation</span> '+aD.note), aD.cpu,aD.mem,aD.stor);
+  }
+
+  // Management Domain vSphere/NSX infrastructure — lift-and-shift (no VCF-native replacement)
+  if(legEn.mvcenter){
+    const n=parseInt(v('leg-mvc-n').value)||1;
+    const d=getLegMVC();
+    addRow('m', row('m','vCenter Server (Management)',{tiny:'Tiny',small:'Small',medium:'Medium',large:'Large',xlarge:'X-Large'}[v('leg-mvc-size').value]||'Custom',n,d.cpu*n,d.mem*n,d.stor*n,'Lift-and-shift — dedicated Management Domain vCenter'), d.cpu*n,d.mem*n,d.stor*n);
+  }
+  if(legEn.mnsx){
+    const ha=parseInt(v('leg-mnsx-ha').value)||1;
+    const d=getLegMNsx();
+    addRow('m', row('m','NSX Manager (Management)',ha===3?'Medium (3-Node HA)':'Medium (Single)',ha,d.cpu*ha,d.mem*ha,d.stor*ha,
+      (ha===3?'<span class="chip c-ha">HA</span> ':'')+'Lift-and-shift'), d.cpu*ha,d.mem*ha,d.stor*ha);
+  }
+  if(legEn.mnsxedge){
+    const n=parseInt(v('leg-mnsxedge-n').value)||0;
+    if(n>0){
+      const d=getLegMNsxEdge();
+      addRow('m', row('m','NSX Edge Nodes (Management)',{sm:'Small',md:'Medium',lg:'Large',xl:'X-Large'}[v('leg-mnsxedge-size').value]||'Custom',n,d.cpu*n,d.mem*n,d.stor*n,'Lift-and-shift'), d.cpu*n,d.mem*n,d.stor*n);
+    }
   }
 
   // ── WORKLOAD DOMAIN rows ──
@@ -1751,6 +2021,25 @@ function calc(){
       const led=getLegNsxEdge();
       if(legEn.nsxedge && lN>0) cRow('w','NSX Edge Nodes', led.cpu*lN,led.mem*lN,led.stor*lN, eD.cpu*eN,eD.mem*eN,eD.stor*eN);
       else                       cRow('w','NSX Edge Nodes (new)', 0,0,0, eD.cpu*eN,eD.mem*eN,eD.stor*eN);
+    }
+  }
+
+  // Management Domain vSphere/NSX infrastructure — lift-and-shift (no VCF-native replacement)
+  if(legEn.mvcenter){
+    const n=parseInt(v('leg-mvc-n').value)||1;
+    const d=getLegMVC();
+    cRow('m','vCenter Server (Management, lift-and-shift)', d.cpu*n,d.mem*n,d.stor*n, d.cpu*n,d.mem*n,d.stor*n);
+  }
+  if(legEn.mnsx){
+    const ha=parseInt(v('leg-mnsx-ha').value)||1;
+    const d=getLegMNsx();
+    cRow('m','NSX Manager (Management, lift-and-shift)', d.cpu*ha,d.mem*ha,d.stor*ha, d.cpu*ha,d.mem*ha,d.stor*ha);
+  }
+  if(legEn.mnsxedge){
+    const n=parseInt(v('leg-mnsxedge-n').value)||0;
+    if(n>0){
+      const d=getLegMNsxEdge();
+      cRow('m','NSX Edge Nodes (Management, lift-and-shift)', d.cpu*n,d.mem*n,d.stor*n, d.cpu*n,d.mem*n,d.stor*n);
     }
   }
 
